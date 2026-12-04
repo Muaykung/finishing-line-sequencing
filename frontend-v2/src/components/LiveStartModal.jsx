@@ -95,7 +95,11 @@ export default function LiveStartModal({ open, onClose, onStarted, lang, t }) {
 
   if (!open) return null;
 
-  const canApply = Boolean(preview?.enabled && preview?.canStart && preview?.token);
+  const canApply = Boolean(
+    preview?.enabled &&
+      (!preview?.blockers || preview.blockers.length === 0) &&
+      preview?.token
+  );
 
   return (
     <div
