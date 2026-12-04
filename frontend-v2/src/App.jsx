@@ -11,6 +11,10 @@ import SpaceInspector from './components/SpaceInspector';
 import FinishingQueues from './components/FinishingQueues';
 import OperationsModal from './components/OperationsModal';
 import WorkflowModal from './components/WorkflowModal';
+import AllSlotsModal from './components/AllSlotsModal';
+import FindModelModal from './components/FindModelModal';
+import ReviewRecordsModal from './components/ReviewRecordsModal';
+import LiveStartModal from './components/LiveStartModal';
 
 export default function App() {
   const [lang, setLang] = useState('th');
@@ -26,6 +30,10 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [opsOpen, setOpsOpen] = useState(false);
   const [workflowOpen, setWorkflowOpen] = useState(false);
+  const [allSlotsOpen, setAllSlotsOpen] = useState(false);
+  const [findModelOpen, setFindModelOpen] = useState(false);
+  const [reviewsOpen, setReviewsOpen] = useState(false);
+  const [liveStartOpen, setLiveStartOpen] = useState(false);
   const [toastText, setToastText] = useState('');
   const inspectorRef = useRef(null);
 
@@ -199,6 +207,14 @@ export default function App() {
 
             <button
               type="button"
+              onClick={() => setReviewsOpen(true)}
+              className="min-h-[40px] rounded-lg border border-white/15 bg-white/10 px-3.5 text-xs sm:text-sm font-semibold text-white backdrop-blur-xs hover:bg-white/20 active:scale-95 transition-all"
+            >
+              {t.reviewsBtn}
+            </button>
+
+            <button
+              type="button"
               onClick={() => setOpsOpen(true)}
               className="min-h-[40px] rounded-lg border border-white/15 bg-white/10 px-3.5 text-xs sm:text-sm font-semibold text-white backdrop-blur-xs hover:bg-white/20 active:scale-95 transition-all"
             >
@@ -316,6 +332,8 @@ export default function App() {
               searchQuery={searchQuery}
               onSearchChange={setSearchQuery}
               priorityByPosition={priorityByPosition}
+              onOpenAllSlots={() => setAllSlotsOpen(true)}
+              onOpenFindModel={() => setFindModelOpen(true)}
               t={t}
             />
 
@@ -367,6 +385,40 @@ export default function App() {
       <WorkflowModal
         open={workflowOpen}
         onClose={() => setWorkflowOpen(false)}
+        t={t}
+      />
+
+      <AllSlotsModal
+        open={allSlotsOpen}
+        onClose={() => setAllSlotsOpen(false)}
+        positions={parking?.positions || []}
+        onSelectBay={handleSelectBay}
+        lang={lang}
+        t={t}
+      />
+
+      <FindModelModal
+        open={findModelOpen}
+        onClose={() => setFindModelOpen(false)}
+        positions={parking?.positions || []}
+        onSelectBay={handleSelectBay}
+        lang={lang}
+        t={t}
+      />
+
+      <ReviewRecordsModal
+        open={reviewsOpen}
+        onClose={() => setReviewsOpen(false)}
+        onOpenLiveStart={() => setLiveStartOpen(true)}
+        lang={lang}
+        t={t}
+      />
+
+      <LiveStartModal
+        open={liveStartOpen}
+        onClose={() => setLiveStartOpen(false)}
+        onStarted={() => loadAll(false)}
+        lang={lang}
         t={t}
       />
 

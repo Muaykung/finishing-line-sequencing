@@ -115,6 +115,8 @@ export default function ParkingBoard({
   searchQuery,
   onSearchChange,
   priorityByPosition,
+  onOpenAllSlots,
+  onOpenFindModel,
   t,
 }) {
   const laneA = positions
@@ -319,6 +321,20 @@ export default function ParkingBoard({
               {t.clearSearch}
             </button>
           )}
+          <button
+            type="button"
+            onClick={onOpenFindModel}
+            className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 text-xs sm:text-sm font-semibold text-slate-800 hover:border-[#0078a8] hover:text-[#0078a8] transition-colors shrink-0"
+          >
+            {t.findModelBtn}
+          </button>
+          <button
+            type="button"
+            onClick={onOpenAllSlots}
+            className="min-h-[44px] rounded-xl bg-slate-900 px-3.5 text-xs sm:text-sm font-semibold text-white hover:bg-[#0078a8] transition-colors shrink-0"
+          >
+            {t.allSlotsBtn}
+          </button>
         </div>
       </div>
 

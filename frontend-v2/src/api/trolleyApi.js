@@ -19,6 +19,16 @@ async function requestJson(url, options = {}) {
   return data;
 }
 
+export function generateRequestId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}
+
 export function fetchParkingSnapshot() {
   return requestJson('/api/parking');
 }
@@ -48,6 +58,38 @@ export function fetchIncomingScans() {
 
 export function fetchOutgoingReleases() {
   return requestJson('/api/releases');
+}
+
+export function fetchReviews(source = 'station1', scope = 'live') {
+  return requestJson(
+    `/api/reviews?source=${encodeURIComponent(source)}&scope=${encodeURIComponent(scope)}`
+  );
+}
+
+export function fetchReviewDetail(eventId) {
+  return requestJson(`/api/reviews/${encodeURIComponent(eventId)}`);
+}
+
+export function saveReviewNote(eventId, payload) {
+  return requestJson(`/api/reviews/${encodeURIComponent(eventId)}/notes`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchLiveStartPreview() {
+  return requestJson('/api/live-start');
+}
+
+export function fetchLiveStartHistory() {
+  return requestJson('/api/live-start/history');
+}
+
+export function applyLiveStart(payload) {
+  return requestJson('/api/live-start', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
 }
 
 export function extractModelLabel(description) {
