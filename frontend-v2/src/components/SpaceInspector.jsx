@@ -160,7 +160,7 @@ export default function SpaceInspector({ position, lang, t, onCheckSaved }) {
     <section
       key={position.id}
       aria-labelledby="inspector-heading"
-      className="panel-enter rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-sm"
+      className="panel-enter flex-1 flex flex-col rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-sm"
     >
       {/* Bay Nameplate Header */}
       <div

@@ -22,7 +22,7 @@ export default function FinishingQueues({ finishing, onLocatePosition, t }) {
       : 'bg-white/20 text-white border-white/30';
 
     return (
-      <div className="rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-sm transition-shadow hover:shadow-md">
+      <div className="flex-1 flex flex-col rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-sm transition-shadow hover:shadow-md">
         <div className={['flex items-center justify-between px-4 py-3', headerTone].join(' ')}>
           <div className="flex items-center gap-2.5">
             <span className="inline-flex rounded-md bg-white/20 px-2 py-0.5 text-xs font-bold text-white tracking-wide">
@@ -40,7 +40,7 @@ export default function FinishingQueues({ finishing, onLocatePosition, t }) {
           </span>
         </div>
 
-        <div className="p-4">
+        <div className="flex-1 flex flex-col justify-center p-4">
           {!isConnected ? (
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600 leading-relaxed">
               <p className="font-bold text-slate-800">{t.finishingOffline}</p>
@@ -117,7 +117,7 @@ export default function FinishingQueues({ finishing, onLocatePosition, t }) {
   };
 
   return (
-    <aside aria-labelledby="finishing-heading" className="space-y-4">
+    <aside aria-labelledby="finishing-heading" className="flex-1 flex flex-col gap-4">
       <h2 id="finishing-heading" className="sr-only">
         {t.finishingTitle}
       </h2>
