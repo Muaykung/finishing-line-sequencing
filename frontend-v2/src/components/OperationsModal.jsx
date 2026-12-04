@@ -49,22 +49,37 @@ export default function OperationsModal({ open, onClose, writeback, lang, t }) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="ops-modal-title"
-      className="fixed inset-0 z-50 flex justify-end bg-slate-950/45 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-[2px] p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="drawer-enter flex h-full w-full max-w-xl flex-col border-l border-slate-200 bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b-2 border-[#00a8e8] bg-[#0f172a] px-5 py-4 text-white">
-          <h2 id="ops-modal-title" className="text-base sm:text-lg font-bold">
+      <div className="modal-pop flex max-h-[86vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b-[3px] border-[#00c2ff] bg-gradient-to-r from-[#061325] via-[#0b2240] to-[#0b3558] px-6 py-4 text-white">
+          <h2 id="ops-modal-title" className="text-base sm:text-lg font-bold tracking-tight">
             {t.opsModalTitle}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[40px] rounded-lg border border-slate-600 bg-slate-800 px-3.5 text-sm font-semibold text-white hover:bg-slate-700 transition-colors"
+            aria-label={t.closeModal}
+            title={t.closeModal}
+            className="close-btn-red inline-flex h-10 w-10 items-center justify-center rounded-xl bg-rose-600 text-white hover:bg-rose-500"
           >
-            {t.closeModal}
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
           </button>
         </div>
 

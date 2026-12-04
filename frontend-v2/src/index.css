@@ -147,16 +147,35 @@
   animation: panelFadeIn 190ms var(--ease-spring) forwards;
 }
 
-/* Slide-over drawer entrance */
-@keyframes drawerSlideIn {
+/* Centered pop-up modal spring entrance */
+@keyframes modalPopIn {
   from {
-    transform: translateX(100%);
+    opacity: 0;
+    transform: scale(0.94) translateY(12px);
   }
   to {
-    transform: translateX(0);
+    opacity: 1;
+    transform: scale(1) translateY(0);
   }
 }
 
-.drawer-enter {
-  animation: drawerSlideIn 200ms var(--ease-spring) forwards;
+.modal-pop {
+  animation: modalPopIn 210ms var(--ease-spring) forwards;
+}
+
+/* Red close (X) icon button with tactile rotation effect */
+.close-btn-red {
+  transition:
+    transform 200ms var(--ease-spring),
+    background-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.close-btn-red:hover {
+  transform: rotate(90deg) scale(1.06);
+  box-shadow: 0 6px 16px -4px rgba(225, 29, 72, 0.55);
+}
+
+.close-btn-red:active {
+  transform: rotate(90deg) scale(0.94);
 }
