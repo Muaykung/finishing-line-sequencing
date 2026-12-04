@@ -26,36 +26,57 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [opsOpen, setOpsOpen] = useState(false);
   const [workflowOpen, setWorkflowOpen] = useState(false);
+  const [toastText, setToastText] = useState('');
 
   const t = MESSAGES[lang] || MESSAGES.th;
 
-  const loadAll = useCallback(async (isInitial = false) => {
-    if (isInitial) setLoading(true);
-    else setRefreshing(true);
-    try {
-      const [parkingData, writebackData, finishingData] = await Promise.all([
-        fetchParkingSnapshot(),
-        fetchExcelWritebackStatus().catch(() => null),
-        fetchFinishingQueues().catch(() => null),
-      ]);
-      setParking(parkingData);
-      setWriteback(writebackData);
-      setFinishing(finishingData);
-      setError('');
-      if (isInitial && parkingData?.positions?.length) {
-        const firstActive =
-          parkingData.positions.find((p) => p.status === 'reserved' || p.status === 'occupied') ||
-          parkingData.positions.find((p) => p.status === 'available') ||
-          parkingData.positions[0];
-        setSelectedId(firstActive.id);
+  const loadAll = useCallback(
+    async (isInitial = false, isManual = false) => {
+      if (isInitial) setLoading(true);
+      else setRefreshing(true);
+      const started = performance.now();
+      try {
+        const [parkingData, writebackData, finishingData] = await Promise.all([
+          fetchParkingSnapshot(),
+          fetchExcelWritebackStatus().catch(() => null),
+          fetchFinishingQueues().catch(() => null),
+        ]);
+        if (isManual) {
+          const elapsed = performance.now() - started;
+          if (elapsed < 350) {
+            await new Promise((r) => setTimeout(r, 350 - elapsed));
+          }
+        }
+        setParking(parkingData);
+        setWriteback(writebackData);
+        setFinishing(finishingData);
+        setError('');
+        if (isManual) {
+          const ts = formatBangkokTime(parkingData?.checkedAt || new Date().toISOString(), lang);
+          setToastText(`${(MESSAGES[lang] || MESSAGES.th).refreshedToast} (${ts})`);
+        }
+        if (isInitial && parkingData?.positions?.length) {
+          const firstActive =
+            parkingData.positions.find((p) => p.status === 'reserved' || p.status === 'occupied') ||
+            parkingData.positions.find((p) => p.status === 'available') ||
+            parkingData.positions[0];
+          setSelectedId(firstActive.id);
+        }
+      } catch (err) {
+        setError(err.message || 'Connection failed');
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
       }
-    } catch (err) {
-      setError(err.message || 'Connection failed');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
+    },
+    [lang]
+  );
+
+  useEffect(() => {
+    if (!toastText) return;
+    const id = setTimeout(() => setToastText(''), 2400);
+    return () => clearTimeout(id);
+  }, [toastText]);
 
   useEffect(() => {
     loadAll(true);
@@ -181,11 +202,26 @@ export default function App() {
 
             <button
               type="button"
-              onClick={() => loadAll(false)}
+              onClick={() => loadAll(false, true)}
               disabled={refreshing}
-              className="min-h-[40px] rounded-lg border border-white/15 bg-white/10 px-3.5 text-xs sm:text-sm font-semibold text-white backdrop-blur-xs hover:bg-white/20 active:scale-95 disabled:opacity-60 transition-all"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-3.5 text-xs sm:text-sm font-semibold text-white backdrop-blur-xs hover:bg-white/20 active:scale-95 disabled:opacity-70 transition-all"
             >
-              {refreshing ? t.refreshing : t.refresh}
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className={refreshing ? 'animate-spin' : ''}
+                aria-hidden="true"
+              >
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <path d="M21 3v6h-6" />
+              </svg>
+              <span>{refreshing ? t.refreshing : t.refresh}</span>
             </button>
 
             <a
@@ -329,6 +365,17 @@ export default function App() {
         onClose={() => setWorkflowOpen(false)}
         t={t}
       />
+
+      {toastText && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="panel-enter fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl border border-emerald-400/50 bg-[#0b2240] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-xl"
+        >
+          <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" aria-hidden="true" />
+          <span className="tabular-nums">{toastText}</span>
+        </div>
+      )}
     </div>
   );
 }
