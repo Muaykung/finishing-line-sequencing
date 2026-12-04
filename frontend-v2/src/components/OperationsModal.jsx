@@ -237,10 +237,26 @@ export default function OperationsModal({ open, onClose, writeback, lang, t }) {
                   />
                   <button
                     type="button"
+                    disabled={excelLoading}
                     onClick={() => loadExcelFile(excelKey)}
-                    className="min-h-[38px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 active:scale-95 disabled:opacity-60 transition-all"
                   >
-                    {t.refresh}
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className={excelLoading ? 'animate-spin' : ''}
+                      aria-hidden="true"
+                    >
+                      <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                      <path d="M21 3v6h-6" />
+                    </svg>
+                    <span>{t.refresh}</span>
                   </button>
                 </div>
               </div>
@@ -257,14 +273,19 @@ export default function OperationsModal({ open, onClose, writeback, lang, t }) {
                 </div>
               )}
 
-              {excelLoading ? (
+              {excelLoading && !excelData ? (
                 <p className="text-sm text-slate-600">{t.refreshing}</p>
               ) : excelError ? (
                 <p className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-800">
                   {excelError}
                 </p>
               ) : (
-                <div className="overflow-auto rounded-xl border border-slate-200 max-h-80">
+                <div
+                  className={[
+                    'overflow-auto rounded-xl border border-slate-200 max-h-80 transition-opacity duration-150',
+                    excelLoading ? 'opacity-60' : 'opacity-100',
+                  ].join(' ')}
+                >
                   <table className="w-full text-left text-xs border-collapse">
                     <thead className="sticky top-0 bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
                       <tr>
