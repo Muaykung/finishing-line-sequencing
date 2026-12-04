@@ -3,50 +3,93 @@ import { extractModelLabel } from '../api/trolleyApi';
 
 const STATUS_STYLES = {
   available: {
-    tile: 'bg-emerald-100/90 border-emerald-400 text-emerald-950 hover:bg-emerald-200/80 hover:border-emerald-600',
-    topBar: 'bg-emerald-600',
-    subText: 'text-emerald-900',
-    cardIdle: 'bg-emerald-50 border-emerald-300 text-emerald-950 hover:border-emerald-500 hover:bg-emerald-100/70',
-    cardActive: 'bg-emerald-600 border-emerald-700 text-white shadow-sm',
+    tile: 'bg-emerald-500/20 border-emerald-400/90 text-emerald-50 hover:bg-emerald-500/30 hover:border-emerald-300',
+    topBar: 'bg-emerald-400',
+    subText: 'text-emerald-300',
+    cardIdle: 'bg-white border-emerald-200 text-slate-900 hover:border-emerald-400 hover:bg-emerald-50/40',
+    cardActive: 'bg-emerald-600 border-emerald-700 text-white shadow-md',
+    iconIdle: 'bg-emerald-100 text-emerald-700',
+    iconActive: 'bg-white/20 text-white',
     countIdle: 'text-emerald-700',
-    dot: 'bg-emerald-500',
+    meterIdle: 'bg-emerald-500',
   },
   reserved: {
-    tile: 'bg-amber-100/95 border-amber-400 text-amber-950 hover:bg-amber-200/85 hover:border-amber-600',
-    topBar: 'bg-amber-500',
-    subText: 'text-amber-950',
-    cardIdle: 'bg-amber-50 border-amber-300 text-amber-950 hover:border-amber-500 hover:bg-amber-100/70',
-    cardActive: 'bg-amber-500 border-amber-600 text-slate-950 shadow-sm',
+    tile: 'bg-amber-500/25 border-amber-400/90 text-amber-50 hover:bg-amber-500/35 hover:border-amber-300',
+    topBar: 'bg-amber-400',
+    subText: 'text-amber-300',
+    cardIdle: 'bg-white border-amber-200 text-slate-900 hover:border-amber-400 hover:bg-amber-50/40',
+    cardActive: 'bg-amber-500 border-amber-600 text-slate-950 shadow-md',
+    iconIdle: 'bg-amber-100 text-amber-700',
+    iconActive: 'bg-slate-950/15 text-slate-950',
     countIdle: 'text-amber-700',
-    dot: 'bg-amber-500',
+    meterIdle: 'bg-amber-500',
   },
   occupied: {
-    tile: 'bg-sky-100/95 border-sky-500 text-sky-950 hover:bg-sky-200/85 hover:border-sky-700',
-    topBar: 'bg-[#0078a8]',
-    subText: 'text-sky-950',
-    cardIdle: 'bg-sky-50 border-sky-300 text-sky-950 hover:border-sky-500 hover:bg-sky-100/70',
-    cardActive: 'bg-[#0078a8] border-[#005f87] text-white shadow-sm',
+    tile: 'bg-sky-500/25 border-sky-400/90 text-sky-50 hover:bg-sky-500/35 hover:border-sky-300',
+    topBar: 'bg-[#00c2ff]',
+    subText: 'text-sky-200',
+    cardIdle: 'bg-white border-sky-200 text-slate-900 hover:border-sky-400 hover:bg-sky-50/40',
+    cardActive: 'bg-[#0078a8] border-[#005f87] text-white shadow-md',
+    iconIdle: 'bg-sky-100 text-[#0078a8]',
+    iconActive: 'bg-white/20 text-white',
     countIdle: 'text-[#0078a8]',
-    dot: 'bg-[#0089c4]',
+    meterIdle: 'bg-[#0089c4]',
   },
   'needs-check': {
-    tile: 'bg-white border-slate-300 text-slate-700 hover:border-slate-500 hover:bg-slate-50',
-    topBar: 'bg-slate-400',
-    subText: 'text-slate-500',
-    cardIdle: 'bg-slate-50 border-slate-300 text-slate-800 hover:border-slate-500 hover:bg-slate-100',
-    cardActive: 'bg-slate-700 border-slate-800 text-white shadow-sm',
-    countIdle: 'text-slate-700',
-    dot: 'bg-slate-500',
+    tile: 'bg-slate-800/80 border-slate-700/90 text-slate-300 hover:bg-slate-800 hover:border-slate-500 hover:text-white',
+    topBar: 'bg-slate-600',
+    subText: 'text-slate-400',
+    cardIdle: 'bg-white border-slate-200 text-slate-900 hover:border-slate-400 hover:bg-slate-50',
+    cardActive: 'bg-slate-800 border-slate-900 text-white shadow-md',
+    iconIdle: 'bg-slate-100 text-slate-600',
+    iconActive: 'bg-white/15 text-white',
+    countIdle: 'text-slate-800',
+    meterIdle: 'bg-slate-500',
   },
 };
 
 const PRIORITY_BADGE = {
   1: 'bg-red-600 text-white',
   2: 'bg-orange-500 text-white',
-  3: 'bg-yellow-500 text-slate-950',
+  3: 'bg-yellow-400 text-slate-950',
 };
 
 const ZONE_RANGES = ['01-05', '06-10', '11-15', '16-20', '21-25'];
+
+function StatusIcon({ kind }) {
+  if (kind === 'available') {
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M20 6 9 17l-5-5" />
+      </svg>
+    );
+  }
+  if (kind === 'reserved') {
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3 2" />
+      </svg>
+    );
+  }
+  if (kind === 'occupied') {
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M3 7h18v10H3z" />
+        <path d="M7 17v2" />
+        <path d="M17 17v2" />
+        <path d="M7 7V5h10v2" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="4" y="4" width="16" height="16" rx="3" />
+      <path d="M9.5 9.5a2.5 2.5 0 0 1 4.5 1.5c0 1.5-2 2-2 3" />
+      <circle cx="12" cy="17" r="0.8" fill="currentColor" />
+    </svg>
+  );
+}
 
 function matchesSearch(pos, query) {
   if (!query) return true;
@@ -103,35 +146,43 @@ export default function ParkingBoard({
   const renderLane = (lanePositions, title, laneCode) => {
     const laneBadgeColor =
       laneCode === 'A'
-        ? 'bg-[#0089c4] text-white'
-        : 'bg-[#0f3d66] text-white';
+        ? 'bg-[#00a8e8] text-slate-950'
+        : 'bg-sky-300 text-slate-950';
 
     return (
       <div className="space-y-2">
         <div className="flex items-center justify-between px-0.5">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <span
               className={[
-                'inline-flex h-6 w-6 items-center justify-center rounded-md text-xs font-bold shadow-2xs',
+                'inline-flex h-6 w-6 items-center justify-center rounded-md text-xs font-extrabold shadow-xs',
                 laneBadgeColor,
               ].join(' ')}
             >
               {laneCode}
             </span>
-            <h3 className="text-sm font-bold text-slate-900 tracking-tight">
+            <h3 className="text-sm font-bold text-white tracking-tight">
               {title}{' '}
-              <span className="font-medium text-slate-600">
+              <span className="font-medium text-slate-400">
                 ({lanePositions.length} {t.positionsUnit})
               </span>
             </h3>
           </div>
-          <div className="hidden xl:grid xl:grid-cols-5 gap-2 w-1/2 text-center text-[11px] font-bold text-slate-600 tabular-nums">
-            {ZONE_RANGES.map((z) => (
-              <span key={z} className="rounded-md bg-white/80 px-1.5 py-0.5 border border-slate-300/70">
-                {laneCode}{z}
-              </span>
-            ))}
-          </div>
+          <span className="text-xs font-semibold text-slate-400 tabular-nums">
+            {laneCode}1 .. {laneCode}25
+          </span>
+        </div>
+
+        {/* Full-width aligned 5-zone markers directly over columns 1-5 .. 21-25 */}
+        <div className="hidden xl:grid xl:grid-cols-5 gap-1.5 text-center text-[11px] font-bold text-sky-200/80 tabular-nums">
+          {ZONE_RANGES.map((z) => (
+            <span
+              key={z}
+              className="rounded-md border border-white/10 bg-white/5 py-0.5 tracking-wide"
+            >
+              {laneCode}{z}
+            </span>
+          ))}
         </div>
 
         <div className="grid grid-cols-5 sm:grid-cols-5 md:grid-cols-10 xl:grid-cols-[repeat(25,minmax(0,1fr))] gap-1.5">
@@ -153,11 +204,11 @@ export default function ParkingBoard({
                 aria-pressed={isSelected}
                 aria-label={`${pos.id}, ${pos.status}${modelLabel ? `, ${modelLabel}` : ''}`}
                 className={[
-                  'bay-tile relative flex flex-col items-center justify-between overflow-hidden rounded-lg border border-b-2 px-1 pb-1.5 pt-2 min-h-[62px] text-center shadow-2xs',
+                  'bay-tile relative flex flex-col items-center justify-between overflow-hidden rounded-lg border border-b-2 px-1 pb-1.5 pt-2 min-h-[64px] text-center',
                   style.tile,
                   isSelected
-                    ? 'bay-selected-sheen border-[#0078a8] -translate-y-1 z-10'
-                    : 'hover:-translate-y-0.5 hover:shadow-sm',
+                    ? 'bay-selected-sheen ring-2 ring-[#00d2ff] ring-offset-2 ring-offset-[#0f1f38] border-[#00d2ff] -translate-y-1 z-10'
+                    : 'hover:-translate-y-0.5',
                   !isMatch ? 'opacity-20' : '',
                 ].join(' ')}
               >
@@ -183,10 +234,10 @@ export default function ParkingBoard({
                       className={[
                         'inline-flex h-3.5 min-w-[14px] items-center justify-center rounded px-0.5 text-[9px] font-bold text-white leading-none',
                         mState === 'saved'
-                          ? 'bg-emerald-600'
+                          ? 'bg-emerald-500'
                           : mState === 'review'
-                          ? 'bg-rose-600'
-                          : 'bg-amber-600',
+                          ? 'bg-rose-500'
+                          : 'bg-amber-500',
                       ].join(' ')}
                       title={`Excel Column M: ${mState}`}
                     >
@@ -219,7 +270,7 @@ export default function ParkingBoard({
   return (
     <section
       aria-labelledby="floor-map-heading"
-      className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-6 shadow-xs"
+      className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-6 shadow-sm"
     >
       {/* Top Control Header */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -231,17 +282,32 @@ export default function ParkingBoard({
         </div>
 
         <div className="flex flex-col sm:flex-row gap-2 w-full lg:w-auto">
-          <div className="relative flex-1 sm:w-80">
+          <div className="relative flex-1 sm:w-96">
             <label htmlFor="floor-search" className="sr-only">
               {t.searchPlaceholder}
             </label>
+            <svg
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+            >
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
             <input
               id="floor-search"
               type="search"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder={t.searchPlaceholder}
-              className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-500 focus:bg-white focus:border-[#0099d6] focus:outline-none"
+              className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-slate-50 pl-10 pr-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-500 focus:bg-white focus:border-[#0099d6] focus:outline-none"
             />
           </div>
           {searchQuery && (
@@ -256,7 +322,7 @@ export default function ParkingBoard({
         </div>
       </div>
 
-      {/* Colorful Executive 4-Status Summary Cards */}
+      {/* Executive 4-Status KPI Cards with Semantic Icons */}
       <div
         role="group"
         aria-label="Filter parking status"
@@ -272,34 +338,37 @@ export default function ParkingBoard({
               onClick={() => onStatusFilterChange(active ? 'all' : card.key)}
               aria-pressed={active}
               className={[
-                'kpi-card relative overflow-hidden flex flex-col justify-between rounded-xl border-2 px-4 py-3.5 text-left min-h-[82px]',
+                'kpi-card relative overflow-hidden flex flex-col justify-between rounded-xl border-2 px-4 py-3.5 text-left min-h-[88px]',
                 active ? card.style.cardActive : card.style.cardIdle,
               ].join(' ')}
             >
-              <div className="flex w-full items-start justify-between gap-2">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={[
-                        'h-2.5 w-2.5 rounded-full',
-                        active ? 'bg-white' : card.style.dot,
-                      ].join(' ')}
-                      aria-hidden="true"
-                    />
-                    <span className="text-xs sm:text-sm font-bold">{card.label}</span>
-                  </div>
-                  <p
+              <div className="flex w-full items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <span
                     className={[
-                      'mt-0.5 text-[11px] font-semibold tabular-nums',
-                      active ? 'opacity-90' : 'text-slate-600',
+                      'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
+                      active ? card.style.iconActive : card.style.iconIdle,
                     ].join(' ')}
                   >
-                    {pct}% ({card.count}/{total})
-                  </p>
+                    <StatusIcon kind={card.key} />
+                  </span>
+                  <div>
+                    <span className="block text-xs sm:text-sm font-bold leading-tight">
+                      {card.label}
+                    </span>
+                    <span
+                      className={[
+                        'text-[11px] font-semibold tabular-nums',
+                        active ? 'opacity-90' : 'text-slate-500',
+                      ].join(' ')}
+                    >
+                      {pct}% ({card.count}/{total})
+                    </span>
+                  </div>
                 </div>
                 <span
                   className={[
-                    'text-2xl sm:text-3xl font-bold tabular-nums leading-none',
+                    'text-2xl sm:text-3xl font-extrabold tabular-nums leading-none',
                     active ? '' : card.style.countIdle,
                   ].join(' ')}
                 >
@@ -307,18 +376,17 @@ export default function ParkingBoard({
                 </span>
               </div>
 
-              {/* Subtle proportional meter inside each KPI card */}
               <div
                 className={[
-                  'mt-2.5 h-1 w-full overflow-hidden rounded-full',
-                  active ? 'bg-white/25' : 'bg-slate-200/80',
+                  'mt-3 h-1.5 w-full overflow-hidden rounded-full',
+                  active ? 'bg-white/25' : 'bg-slate-100',
                 ].join(' ')}
                 aria-hidden="true"
               >
                 <div
                   className={[
                     'h-full rounded-full transition-all duration-300',
-                    active ? 'bg-white' : card.style.topBar,
+                    active ? 'bg-white' : card.style.meterIdle,
                   ].join(' ')}
                   style={{ width: `${Math.max(pct, card.count > 0 ? 4 : 0)}%` }}
                 />
@@ -362,7 +430,7 @@ export default function ParkingBoard({
             )}
             {occCount > 0 && (
               <div
-                className="bg-[#0089c4] transition-all duration-300"
+                className="bg-[#0099d6] transition-all duration-300"
                 style={{ width: `${(occCount / total) * 100}%` }}
               />
             )}
@@ -377,16 +445,16 @@ export default function ParkingBoard({
 
         {/* Priority Legend (1 Red / 2 Orange / 3 Yellow) */}
         <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-700 shrink-0">
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-red-50 border border-red-200 px-2 py-1 text-red-900">
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-red-50 border border-red-200 px-2.5 py-1 text-red-900">
             <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-red-600 text-[10px] font-bold text-white">1</span>
             {t.priority1}
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-orange-50 border border-orange-200 px-2 py-1 text-orange-900">
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-orange-50 border border-orange-200 px-2.5 py-1 text-orange-900">
             <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-orange-500 text-[10px] font-bold text-white">2</span>
             {t.priority2}
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-yellow-50 border border-yellow-300 px-2 py-1 text-yellow-950">
-            <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-yellow-500 text-[10px] font-bold text-slate-950">3</span>
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-yellow-50 border border-yellow-300 px-2.5 py-1 text-yellow-950">
+            <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-yellow-400 text-[10px] font-bold text-slate-950">3</span>
             {t.priority3}
           </span>
         </div>
@@ -401,14 +469,14 @@ export default function ParkingBoard({
         </div>
       )}
 
-      {/* Recessed Anodized Industrial Floor Deck */}
-      <div className="mt-5 rounded-2xl border border-slate-300/90 bg-[#dce4ee] p-3.5 sm:p-5 shadow-inner space-y-4">
+      {/* Dark Obsidian 50-Bay Floor Stage */}
+      <div className="mt-5 rounded-2xl border border-[#1e3a5f] bg-gradient-to-b from-[#0b1628] via-[#0f1f38] to-[#122642] p-4 sm:p-5 shadow-lg space-y-4">
         {renderLane(laneA, t.laneA, 'A')}
 
-        {/* Physical Center Trolley Aisle Divider */}
-        <div className="relative flex items-center justify-center py-1" aria-hidden="true">
-          <div className="absolute inset-x-0 border-t-2 border-dashed border-slate-500/40" />
-          <span className="relative rounded-md border border-slate-400/50 bg-[#dce5f0] px-3 py-0.5 text-[11px] font-bold tracking-wide text-slate-700">
+        {/* Illuminated Center Trolley Aisle Divider */}
+        <div className="relative flex items-center justify-center py-1.5" aria-hidden="true">
+          <div className="absolute inset-x-0 border-t-2 border-dashed border-sky-400/25" />
+          <span className="relative rounded-md border border-sky-400/30 bg-[#0d1c33] px-3.5 py-0.5 text-[11px] font-bold tracking-wider text-sky-200">
             {t.aisleLabel}
           </span>
         </div>
