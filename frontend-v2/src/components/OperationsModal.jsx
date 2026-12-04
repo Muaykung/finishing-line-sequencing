@@ -336,13 +336,13 @@ export default function OperationsModal({ open, onClose, writeback, lang, t }) {
                             {file.available ? t.excelFileReady : t.excelFileMissing}
                           </span>
                           {file.available && (
-                            <button
-                              type="button"
-                              onClick={() => handleOpenOnDesktop(file.key, file.filename)}
+                            <a
+                              href={`/local-download-excel?key=${encodeURIComponent(file.key)}`}
+                              download={file.filename}
                               className="inline-flex min-h-[30px] items-center rounded-md bg-emerald-700 px-2.5 text-[11px] font-bold text-white hover:bg-emerald-800 active:scale-95 transition-all"
                             >
                               Excel
-                            </button>
+                            </a>
                           )}
                           <button
                             type="button"
