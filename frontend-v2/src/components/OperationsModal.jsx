@@ -51,6 +51,21 @@ export default function OperationsModal({ open, onClose, writeback, lang, t }) {
     }
   };
 
+  const handleOpenOnDesktop = async (key, filename) => {
+    setExcelNotice('');
+    setExcelError('');
+    try {
+      const resp = await fetch(`/local-open-excel-desktop?key=${encodeURIComponent(key)}`, {
+        method: 'POST',
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data?.error || 'Could not open file');
+      setExcelNotice(`กำลังเปิด ${data.filename || filename} ใน Microsoft Excel บนเครื่อง...`);
+    } catch (err) {
+      setExcelError(err.message);
+    }
+  };
+
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e) => {
@@ -321,13 +336,13 @@ export default function OperationsModal({ open, onClose, writeback, lang, t }) {
                             {file.available ? t.excelFileReady : t.excelFileMissing}
                           </span>
                           {file.available && (
-                            <a
-                              href={`/local-download-excel?key=${encodeURIComponent(file.key)}`}
-                              download={file.filename}
-                              className="inline-flex min-h-[30px] items-center rounded-md bg-emerald-700 px-2.5 text-[11px] font-bold text-white hover:bg-emerald-800"
+                            <button
+                              type="button"
+                              onClick={() => handleOpenOnDesktop(file.key, file.filename)}
+                              className="inline-flex min-h-[30px] items-center rounded-md bg-emerald-700 px-2.5 text-[11px] font-bold text-white hover:bg-emerald-800 active:scale-95 transition-all"
                             >
                               Excel
-                            </a>
+                            </button>
                           )}
                           <button
                             type="button"
