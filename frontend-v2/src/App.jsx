@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import bendixLogo from './assets/bendix-logo.svg';
 import {
   fetchExcelWritebackStatus,
@@ -27,6 +27,19 @@ export default function App() {
   const [opsOpen, setOpsOpen] = useState(false);
   const [workflowOpen, setWorkflowOpen] = useState(false);
   const [toastText, setToastText] = useState('');
+  const inspectorRef = useRef(null);
+
+  const handleSelectBay = useCallback((posId) => {
+    setSelectedId(posId);
+    requestAnimationFrame(() => {
+      if (!inspectorRef.current) return;
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      inspectorRef.current.scrollIntoView({
+        behavior: reduced ? 'auto' : 'smooth',
+        block: 'start',
+      });
+    });
+  }, []);
 
   const t = MESSAGES[lang] || MESSAGES.th;
 
@@ -297,7 +310,7 @@ export default function App() {
               positions={parking.positions || []}
               counts={parking.counts || {}}
               selectedId={selectedId}
-              onSelect={setSelectedId}
+              onSelect={handleSelectBay}
               statusFilter={statusFilter}
               onStatusFilterChange={setStatusFilter}
               searchQuery={searchQuery}
@@ -307,7 +320,7 @@ export default function App() {
             />
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-              <div className="lg:col-span-7 flex flex-col">
+              <div ref={inspectorRef} className="lg:col-span-7 flex flex-col scroll-mt-24">
                 <SpaceInspector
                   position={selectedPosition}
                   lang={lang}
