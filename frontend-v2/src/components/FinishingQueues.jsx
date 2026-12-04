@@ -1,7 +1,7 @@
 import React from 'react';
 import { extractModelLabel } from '../api/trolleyApi';
 
-export default function FinishingQueues({ finishing, onLocatePosition, t }) {
+export default function FinishingQueues({ finishing, onLocatePosition, horizontal = false, t }) {
   const isConnected =
     finishing &&
     finishing.status === 'available' &&
@@ -117,7 +117,14 @@ export default function FinishingQueues({ finishing, onLocatePosition, t }) {
   };
 
   return (
-    <aside aria-labelledby="finishing-heading" className="flex-1 flex flex-col gap-4">
+    <aside
+      aria-labelledby="finishing-heading"
+      className={
+        horizontal
+          ? 'grid grid-cols-1 md:grid-cols-2 gap-6'
+          : 'flex-1 flex flex-col gap-4'
+      }
+    >
       <h2 id="finishing-heading" className="sr-only">
         {t.finishingTitle}
       </h2>

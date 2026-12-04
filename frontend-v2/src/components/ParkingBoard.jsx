@@ -1,5 +1,6 @@
 import React from 'react';
 import { extractModelLabel } from '../api/trolleyApi';
+import { formatWaitDuration, getWaitHours } from '../i18n';
 
 const STATUS_STYLES = {
   available: {
@@ -117,6 +118,8 @@ export default function ParkingBoard({
   priorityByPosition,
   onOpenAllSlots,
   onOpenFindModel,
+  tvMode = false,
+  lang = 'th',
   t,
 }) {
   const laneA = positions
@@ -144,6 +147,12 @@ export default function ParkingBoard({
       (statusFilter === 'all' || p.status === statusFilter) &&
       matchesSearch(p, searchQuery)
   );
+
+  const agingCarts = positions
+    .filter((p) => (p.status === 'occupied' || p.status === 'reserved') && p.assignment?.startedAt)
+    .map((p) => ({ pos: p, hours: getWaitHours(p.assignment.startedAt) }))
+    .filter((x) => x.hours !== null && x.hours >= 12)
+    .sort((a, b) => b.hours - a.hours);
 
   const renderLane = (lanePositions, title, laneCode) => {
     const laneBadgeColor =
@@ -283,59 +292,61 @@ export default function ParkingBoard({
           <p className="text-sm text-slate-600 mt-0.5">{t.floorMapHint}</p>
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-2 w-full lg:w-auto">
-          <div className="relative flex-1 sm:w-96">
-            <label htmlFor="floor-search" className="sr-only">
-              {t.searchPlaceholder}
-            </label>
-            <svg
-              width="17"
-              height="17"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
-            >
-              <circle cx="11" cy="11" r="8" />
-              <path d="m21 21-4.3-4.3" />
-            </svg>
-            <input
-              id="floor-search"
-              type="search"
-              value={searchQuery}
-              onChange={(e) => onSearchChange(e.target.value)}
-              placeholder={t.searchPlaceholder}
-              className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-slate-50 pl-10 pr-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-500 focus:bg-white focus:border-[#0099d6] focus:outline-none"
-            />
-          </div>
-          {searchQuery && (
+        {!tvMode && (
+          <div className="flex flex-col sm:flex-row gap-2 w-full lg:w-auto">
+            <div className="relative flex-1 sm:w-96">
+              <label htmlFor="floor-search" className="sr-only">
+                {t.searchPlaceholder}
+              </label>
+              <svg
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+              >
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              <input
+                id="floor-search"
+                type="search"
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder={t.searchPlaceholder}
+                className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-slate-50 pl-10 pr-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-500 focus:bg-white focus:border-[#0099d6] focus:outline-none"
+              />
+            </div>
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => onSearchChange('')}
+                className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                {t.clearSearch}
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => onSearchChange('')}
-              className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              onClick={onOpenFindModel}
+              className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 text-xs sm:text-sm font-semibold text-slate-800 hover:border-[#0078a8] hover:text-[#0078a8] transition-colors shrink-0"
             >
-              {t.clearSearch}
+              {t.findModelBtn}
             </button>
-          )}
-          <button
-            type="button"
-            onClick={onOpenFindModel}
-            className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 text-xs sm:text-sm font-semibold text-slate-800 hover:border-[#0078a8] hover:text-[#0078a8] transition-colors shrink-0"
-          >
-            {t.findModelBtn}
-          </button>
-          <button
-            type="button"
-            onClick={onOpenAllSlots}
-            className="min-h-[44px] rounded-xl bg-slate-900 px-3.5 text-xs sm:text-sm font-semibold text-white hover:bg-[#0078a8] transition-colors shrink-0"
-          >
-            {t.allSlotsBtn}
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={onOpenAllSlots}
+              className="min-h-[44px] rounded-xl bg-slate-900 px-3.5 text-xs sm:text-sm font-semibold text-white hover:bg-[#0078a8] transition-colors shrink-0"
+            >
+              {t.allSlotsBtn}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Executive 4-Status KPI Cards with Semantic Icons */}
@@ -482,6 +493,34 @@ export default function ParkingBoard({
           className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-950"
         >
           {t.noSearchMatch}
+        </div>
+      )}
+
+      {/* B1: Aging / Long-Waiting Carts Alert Strip */}
+      {agingCarts.length > 0 && (
+        <div
+          role="status"
+          className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs sm:text-sm text-amber-950"
+        >
+          <span className="font-bold">{t.agingBannerTitle}:</span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {agingCarts.map(({ pos, hours }) => (
+              <button
+                key={pos.id}
+                type="button"
+                onClick={() => onSelect(pos.id)}
+                className={[
+                  'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold tabular-nums transition-colors',
+                  hours >= 24
+                    ? 'border-rose-300 bg-rose-100 text-rose-900 hover:bg-rose-200'
+                    : 'border-amber-400 bg-white text-amber-950 hover:bg-amber-100',
+                ].join(' ')}
+              >
+                <span>{pos.id}</span>
+                <span>({formatWaitDuration(pos.assignment.startedAt, lang)})</span>
+              </button>
+            ))}
+          </div>
         </div>
       )}
 

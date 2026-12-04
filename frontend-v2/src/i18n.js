@@ -170,6 +170,22 @@ export const MESSAGES = {
     liveStartSubmit: 'ยืนยันเริ่มติดตามงาน',
     liveStartSuccess: 'บันทึกการเริ่มติดตามงานรอบใหม่เรียบร้อยแล้ว',
     liveStartHistoryTitle: 'ประวัติการเริ่มติดตามงาน',
+    dwellTimeLabel: 'ระยะเวลาที่จอดอยู่',
+    agingNormal: 'ปกติ',
+    agingWarn: 'เกิน 12 ชม.',
+    agingOverdue: 'ค้างเกิน 24 ชม.',
+    agingBannerTitle: 'แจ้งเตือนรถเข็นจอดค้างนาน (>= 12 ชม.)',
+    tvModeBtn: 'โหมดทีวี',
+    exitTvModeBtn: 'ออกจากโหมดทีวี',
+    tvReadOnlyBadge: 'จอแสดงผล Read-Only',
+    analyticsBtn: 'รายงานสรุป',
+    analyticsTitle: 'สรุปสถิติและรายงานลานจอดรถเข็น',
+    analyticsLaneComp: 'เปรียบเทียบการใช้งานแถว A และ แถว B',
+    analyticsModelsTitle: 'สัดส่วนรุ่นสินค้าที่จอดอยู่ปัจจุบัน',
+    analyticsAgingTitle: 'ลำดับรถเข็นที่จอดนานที่สุด (Aging Ranking)',
+    analyticsNoActive: 'ยังไม่มีรถเข็นจอดหรือจองอยู่ในขณะนี้',
+    analyticsCartsUnit: 'คัน',
+    printReportBtn: 'พิมพ์รายงาน',
   },
   en: {
     appTitle: 'Finishing line Sequencing',
@@ -342,8 +358,49 @@ export const MESSAGES = {
     liveStartSubmit: 'Confirm supervised live start',
     liveStartSuccess: 'Supervised live start recorded successfully.',
     liveStartHistoryTitle: 'Recorded Live Starts',
+    dwellTimeLabel: 'Dwell time',
+    agingNormal: 'Normal',
+    agingWarn: 'Over 12h',
+    agingOverdue: 'Overdue 24h+',
+    agingBannerTitle: 'Long-waiting carts alert (>= 12h)',
+    tvModeBtn: 'TV Mode',
+    exitTvModeBtn: 'Exit TV Mode',
+    tvReadOnlyBadge: 'Read-Only Display',
+    analyticsBtn: 'Analytics',
+    analyticsTitle: 'Floor Analytics & Dwell Time Report',
+    analyticsLaneComp: 'Lane A vs Lane B Utilization',
+    analyticsModelsTitle: 'Active Parked Models Breakdown',
+    analyticsAgingTitle: 'Longest Waiting Carts (Aging Ranking)',
+    analyticsNoActive: 'No active assigned or occupied carts right now.',
+    analyticsCartsUnit: 'carts',
+    printReportBtn: 'Print Report',
   },
 };
+
+export function getWaitHours(isoString, nowMs = Date.now()) {
+  if (!isoString) return null;
+  const ts = new Date(isoString).getTime();
+  if (Number.isNaN(ts)) return null;
+  const diffMs = Math.max(0, nowMs - ts);
+  return diffMs / 3600000;
+}
+
+export function formatWaitDuration(isoString, lang = 'th', nowMs = Date.now()) {
+  const hours = getWaitHours(isoString, nowMs);
+  if (hours === null) return '-';
+  const totalMinutes = Math.floor(hours * 60);
+  const days = Math.floor(totalMinutes / 1440);
+  const remHours = Math.floor((totalMinutes % 1440) / 60);
+  const mins = totalMinutes % 60;
+  if (lang === 'th') {
+    if (days > 0) return `${days} วัน ${remHours} ชม.`;
+    if (remHours > 0) return `${remHours} ชม. ${mins} นาที`;
+    return `${mins} นาที`;
+  }
+  if (days > 0) return `${days}d ${remHours}h`;
+  if (remHours > 0) return `${remHours}h ${mins}m`;
+  return `${mins}m`;
+}
 
 export function formatBangkokTime(isoString, lang = 'th') {
   if (!isoString) return '-';

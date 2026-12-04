@@ -15,6 +15,7 @@ import AllSlotsModal from './components/AllSlotsModal';
 import FindModelModal from './components/FindModelModal';
 import ReviewRecordsModal from './components/ReviewRecordsModal';
 import LiveStartModal from './components/LiveStartModal';
+import AnalyticsModal from './components/AnalyticsModal';
 
 export default function App() {
   const [lang, setLang] = useState('th');
@@ -34,8 +35,42 @@ export default function App() {
   const [findModelOpen, setFindModelOpen] = useState(false);
   const [reviewsOpen, setReviewsOpen] = useState(false);
   const [liveStartOpen, setLiveStartOpen] = useState(false);
+  const [analyticsOpen, setAnalyticsOpen] = useState(false);
+  const [tvMode, setTvMode] = useState(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('tv') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [clockText, setClockText] = useState('');
   const [toastText, setToastText] = useState('');
   const inspectorRef = useRef(null);
+
+  useEffect(() => {
+    if (!tvMode) return;
+    const tick = () => {
+      setClockText(
+        new Intl.DateTimeFormat('en-GB', {
+          timeZone: 'Asia/Bangkok',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: false,
+        }).format(new Date())
+      );
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    const onKey = (e) => {
+      if (e.key === 'Escape') setTvMode(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [tvMode]);
 
   const handleSelectBay = useCallback((posId) => {
     setSelectedId(posId);
@@ -192,91 +227,127 @@ export default function App() {
           </div>
 
           <nav aria-label="Primary actions" className="flex flex-wrap items-center gap-2">
-            <span
-              className={[
-                'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold backdrop-blur-xs',
-                excelBadge.tone,
-              ].join(' ')}
-            >
-              <span
-                className={['h-2 w-2 rounded-full', excelBadge.dot].join(' ')}
-                aria-hidden="true"
-              />
-              {excelBadge.text}
-            </span>
+            {tvMode ? (
+              <>
+                <span className="inline-flex items-center gap-2 rounded-lg border border-sky-400/40 bg-sky-950/60 px-3 py-1.5 text-xs font-bold text-sky-200">
+                  {t.tvReadOnlyBadge}
+                </span>
+                <span className="rounded-lg border border-white/20 bg-slate-950/50 px-3 py-1.5 text-sm font-extrabold text-white tabular-nums">
+                  {clockText} BKK
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setTvMode(false)}
+                  className="min-h-[40px] rounded-lg bg-rose-600 px-3.5 text-xs sm:text-sm font-semibold text-white hover:bg-rose-500 active:scale-95 transition-all"
+                >
+                  {t.exitTvModeBtn}
+                </button>
+              </>
+            ) : (
+              <>
+                <span
+                  className={[
+                    'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold backdrop-blur-xs',
+                    excelBadge.tone,
+                  ].join(' ')}
+                >
+                  <span
+                    className={['h-2 w-2 rounded-full', excelBadge.dot].join(' ')}
+                    aria-hidden="true"
+                  />
+                  {excelBadge.text}
+                </span>
 
-            <button
-              type="button"
-              onClick={() => setReviewsOpen(true)}
-              className="min-h-[40px] rounded-lg border border-white/15 bg-white/10 px-3.5 text-xs sm:text-sm font-semibold text-white backdrop-blur-xs hover:bg-white/20 active:scale-95 transition-all"
-            >
-              {t.reviewsBtn}
-            </button>
+                <button
+                  type="button"
+                  onClick={() => setAnalyticsOpen(true)}
+                  className="min-h-[40px] rounded-lg border border-white/15 bg-white/10 px-3.5 text-xs sm:text-sm font-semibold text-white backdrop-blur-xs hover:bg-white/20 active:scale-95 transition-all"
+                >
+                  {t.analyticsBtn}
+                </button>
 
-            <button
-              type="button"
-              onClick={() => setOpsOpen(true)}
-              className="min-h-[40px] rounded-lg border border-white/15 bg-white/10 px-3.5 text-xs sm:text-sm font-semibold text-white backdrop-blur-xs hover:bg-white/20 active:scale-95 transition-all"
-            >
-              {t.operationsBtn}
-            </button>
+                <button
+                  type="button"
+                  onClick={() => setReviewsOpen(true)}
+                  className="min-h-[40px] rounded-lg border border-white/15 bg-white/10 px-3.5 text-xs sm:text-sm font-semibold text-white backdrop-blur-xs hover:bg-white/20 active:scale-95 transition-all"
+                >
+                  {t.reviewsBtn}
+                </button>
 
-            <button
-              type="button"
-              onClick={() => setWorkflowOpen(true)}
-              className="min-h-[40px] rounded-lg border border-white/15 bg-white/10 px-3.5 text-xs sm:text-sm font-semibold text-white backdrop-blur-xs hover:bg-white/20 active:scale-95 transition-all"
-            >
-              {t.workflowBtn}
-            </button>
+                <button
+                  type="button"
+                  onClick={() => setOpsOpen(true)}
+                  className="min-h-[40px] rounded-lg border border-white/15 bg-white/10 px-3.5 text-xs sm:text-sm font-semibold text-white backdrop-blur-xs hover:bg-white/20 active:scale-95 transition-all"
+                >
+                  {t.operationsBtn}
+                </button>
 
-            <button
-              type="button"
-              onClick={() => loadAll(false, true)}
-              disabled={refreshing}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-3.5 text-xs sm:text-sm font-semibold text-white backdrop-blur-xs hover:bg-white/20 active:scale-95 disabled:opacity-70 transition-all"
-            >
-              <svg
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className={refreshing ? 'animate-spin' : ''}
-                aria-hidden="true"
-              >
-                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-                <path d="M21 3v6h-6" />
-              </svg>
-              <span>{refreshing ? t.refreshing : t.refresh}</span>
-            </button>
+                <button
+                  type="button"
+                  onClick={() => setWorkflowOpen(true)}
+                  className="min-h-[40px] rounded-lg border border-white/15 bg-white/10 px-3.5 text-xs sm:text-sm font-semibold text-white backdrop-blur-xs hover:bg-white/20 active:scale-95 transition-all"
+                >
+                  {t.workflowBtn}
+                </button>
 
-            <div className="inline-flex rounded-lg border border-white/20 bg-slate-950/45 p-0.5">
-              <button
-                type="button"
-                onClick={() => setLang('th')}
-                aria-pressed={lang === 'th'}
-                className={[
-                  'min-h-[34px] rounded-md px-2.5 text-xs font-bold transition-colors',
-                  lang === 'th' ? 'bg-[#00a8e8] text-slate-950 shadow-xs' : 'text-slate-200 hover:text-white',
-                ].join(' ')}
-              >
-                ไทย
-              </button>
-              <button
-                type="button"
-                onClick={() => setLang('en')}
-                aria-pressed={lang === 'en'}
-                className={[
-                  'min-h-[34px] rounded-md px-2.5 text-xs font-bold transition-colors',
-                  lang === 'en' ? 'bg-[#00a8e8] text-slate-950 shadow-xs' : 'text-slate-200 hover:text-white',
-                ].join(' ')}
-              >
-                EN
-              </button>
-            </div>
+                <button
+                  type="button"
+                  onClick={() => setTvMode(true)}
+                  className="min-h-[40px] rounded-lg border border-sky-400/40 bg-[#0078a8]/80 px-3.5 text-xs sm:text-sm font-semibold text-white hover:bg-[#0089c4] active:scale-95 transition-all"
+                >
+                  {t.tvModeBtn}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => loadAll(false, true)}
+                  disabled={refreshing}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-3.5 text-xs sm:text-sm font-semibold text-white backdrop-blur-xs hover:bg-white/20 active:scale-95 disabled:opacity-70 transition-all"
+                >
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className={refreshing ? 'animate-spin' : ''}
+                    aria-hidden="true"
+                  >
+                    <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                    <path d="M21 3v6h-6" />
+                  </svg>
+                  <span>{refreshing ? t.refreshing : t.refresh}</span>
+                </button>
+
+                <div className="inline-flex rounded-lg border border-white/20 bg-slate-950/45 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setLang('th')}
+                    aria-pressed={lang === 'th'}
+                    className={[
+                      'min-h-[34px] rounded-md px-2.5 text-xs font-bold transition-colors',
+                      lang === 'th' ? 'bg-[#00a8e8] text-slate-950 shadow-xs' : 'text-slate-200 hover:text-white',
+                    ].join(' ')}
+                  >
+                    ไทย
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLang('en')}
+                    aria-pressed={lang === 'en'}
+                    className={[
+                      'min-h-[34px] rounded-md px-2.5 text-xs font-bold transition-colors',
+                      lang === 'en' ? 'bg-[#00a8e8] text-slate-950 shadow-xs' : 'text-slate-200 hover:text-white',
+                    ].join(' ')}
+                  >
+                    EN
+                  </button>
+                </div>
+              </>
+            )}
           </nav>
         </div>
         {/* Specular Bendix Cyan Accent Line */}
@@ -326,7 +397,7 @@ export default function App() {
               positions={parking.positions || []}
               counts={parking.counts || {}}
               selectedId={selectedId}
-              onSelect={handleSelectBay}
+              onSelect={tvMode ? setSelectedId : handleSelectBay}
               statusFilter={statusFilter}
               onStatusFilterChange={setStatusFilter}
               searchQuery={searchQuery}
@@ -334,31 +405,42 @@ export default function App() {
               priorityByPosition={priorityByPosition}
               onOpenAllSlots={() => setAllSlotsOpen(true)}
               onOpenFindModel={() => setFindModelOpen(true)}
+              tvMode={tvMode}
+              lang={lang}
               t={t}
             />
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-              <div ref={inspectorRef} className="lg:col-span-7 flex flex-col scroll-mt-24">
-                <SpaceInspector
-                  position={selectedPosition}
-                  lang={lang}
-                  t={t}
-                  onCheckSaved={() => loadAll(false)}
-                />
+            {tvMode ? (
+              <FinishingQueues
+                finishing={finishing}
+                onLocatePosition={(posId) => setSelectedId(posId)}
+                horizontal
+                t={t}
+              />
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+                <div ref={inspectorRef} className="lg:col-span-7 flex flex-col scroll-mt-24">
+                  <SpaceInspector
+                    position={selectedPosition}
+                    lang={lang}
+                    t={t}
+                    onCheckSaved={() => loadAll(false)}
+                  />
+                </div>
+                <div className="lg:col-span-5 flex flex-col">
+                  <FinishingQueues
+                    finishing={finishing}
+                    onLocatePosition={(posId) => {
+                      setSelectedId(posId);
+                      setStatusFilter('all');
+                      setSearchQuery('');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    t={t}
+                  />
+                </div>
               </div>
-              <div className="lg:col-span-5 flex flex-col">
-                <FinishingQueues
-                  finishing={finishing}
-                  onLocatePosition={(posId) => {
-                    setSelectedId(posId);
-                    setStatusFilter('all');
-                    setSearchQuery('');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  t={t}
-                />
-              </div>
-            </div>
+            )}
           </>
         )}
       </main>
@@ -418,6 +500,15 @@ export default function App() {
         open={liveStartOpen}
         onClose={() => setLiveStartOpen(false)}
         onStarted={() => loadAll(false)}
+        lang={lang}
+        t={t}
+      />
+
+      <AnalyticsModal
+        open={analyticsOpen}
+        onClose={() => setAnalyticsOpen(false)}
+        positions={parking?.positions || []}
+        onSelectBay={handleSelectBay}
         lang={lang}
         t={t}
       />

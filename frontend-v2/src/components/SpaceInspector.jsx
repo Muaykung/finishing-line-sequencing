@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { fetchSpaceHistory, submitInitialCheck } from '../api/trolleyApi';
-import { formatBangkokTime } from '../i18n';
+import { formatBangkokTime, formatWaitDuration, getWaitHours } from '../i18n';
 
 const NAMEPLATE_MAP = {
   available: {
@@ -155,6 +155,15 @@ export default function SpaceInspector({ position, lang, t, onCheckSaved }) {
 
   const assignment = position.assignment;
   const instruction = assignment?.instruction;
+  const waitHours = assignment?.startedAt ? getWaitHours(assignment.startedAt) : null;
+  const agingBadge =
+    waitHours === null
+      ? null
+      : waitHours >= 24
+      ? { label: t.agingOverdue, cls: 'bg-rose-100 text-rose-900 border-rose-300' }
+      : waitHours >= 12
+      ? { label: t.agingWarn, cls: 'bg-amber-100 text-amber-950 border-amber-300' }
+      : { label: t.agingNormal, cls: 'bg-emerald-100 text-emerald-900 border-emerald-300' };
 
   return (
     <section
@@ -192,6 +201,16 @@ export default function SpaceInspector({ position, lang, t, onCheckSaved }) {
               >
                 {statusLabel}
               </span>
+              {agingBadge && (
+                <span
+                  className={[
+                    'inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-bold tabular-nums',
+                    agingBadge.cls,
+                  ].join(' ')}
+                >
+                  {t.dwellTimeLabel}: {formatWaitDuration(assignment.startedAt, lang)} ({agingBadge.label})
+                </span>
+              )}
             </div>
           </div>
         </div>
