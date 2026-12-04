@@ -1,0 +1,3 @@
+import {defineConfig} from '@playwright/test';
+import path from 'node:path';
+export default defineConfig({testDir:'./tests',testMatch:['parking.spec.js','tv.spec.js','live-start.spec.js','finishing.spec.js','collection.spec.js'],timeout:45000,workers:1,reporter:'list',outputDir:path.join(process.env.TEMP,'trolley-studio-test-results'),use:{baseURL:process.env.TROLLEY_TEST_BASE_URL||'http://127.0.0.1:4180',browserName:'chromium',launchOptions:{executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']},headless:true}});

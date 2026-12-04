@@ -1,0 +1,196 @@
+"""Parking queries and audited initial checks. No workbook access."""
+import getpass
+import uuid
+from decimal import Decimal, InvalidOperation
+from record_validation import Conflict
+import json
+import re
+from datetime import datetime, timezone
+from sqlserver_store import connect, DEFAULT_DATABASE
+
+PARKING_SCHEMA = """
+IF OBJECT_ID(N'dbo.ParkingPositions',N'U') IS NULL
+CREATE TABLE dbo.ParkingPositions (
+ PositionId varchar(3) NOT NULL PRIMARY KEY,
+ Lane char(1) NOT NULL, PositionNumber tinyint NOT NULL,
+ State varchar(12) NOT NULL DEFAULT 'needs-check', Version int NOT NULL DEFAULT 0,
+ UpdatedAt datetimeoffset(6) NOT NULL DEFAULT (CONVERT(datetimeoffset(6),SYSUTCDATETIME())),
+ LastConfirmedAt datetimeoffset(6) NULL,
+ CONSTRAINT UQ_ParkingLaneNumber UNIQUE(Lane,PositionNumber),
+ CONSTRAINT CK_ParkingIdentity CHECK(Lane COLLATE Latin1_General_100_BIN2 IN ('A','B') AND PositionNumber BETWEEN 1 AND 25 AND PositionId COLLATE Latin1_General_100_BIN2=Lane+CONVERT(varchar(2),PositionNumber)),
+ CONSTRAINT CK_ParkingState CHECK(State IN ('needs-check','available','reserved','occupied')),
+ CONSTRAINT CK_ParkingVersion CHECK(Version>=0),
+ CONSTRAINT CK_ParkingAvailable CHECK(State<>'available' OR LastConfirmedAt IS NOT NULL));
+
+IF OBJECT_ID(N'dbo.ParkingLoads',N'U') IS NULL
+CREATE TABLE dbo.ParkingLoads (
+ LoadId uniqueidentifier NOT NULL PRIMARY KEY, WorkOrder nvarchar(40) NOT NULL,
+ MaterialCode nvarchar(40) NULL, Description nvarchar(200) NULL,
+ Quantity decimal(18,3) NOT NULL, Unit varchar(4) NOT NULL,
+ CreatedAt datetimeoffset(6) NOT NULL DEFAULT (CONVERT(datetimeoffset(6),SYSUTCDATETIME())),
+ CONSTRAINT CK_ParkingLoadQuantity CHECK(Quantity>0),
+ CONSTRAINT CK_ParkingLoadUnit CHECK(Unit IN ('sets','pcs')),
+ CONSTRAINT CK_ParkingLoadOrder CHECK(LEN(LTRIM(RTRIM(WorkOrder)))>0));
+
+IF OBJECT_ID(N'dbo.ParkingAssignments',N'U') IS NULL
+CREATE TABLE dbo.ParkingAssignments (
+ AssignmentId uniqueidentifier NOT NULL PRIMARY KEY,
+ LoadId uniqueidentifier NOT NULL REFERENCES dbo.ParkingLoads(LoadId),
+ PositionId varchar(3) NOT NULL REFERENCES dbo.ParkingPositions(PositionId),
+ State varchar(12) NOT NULL,
+ StartedAt datetimeoffset(6) NOT NULL DEFAULT (CONVERT(datetimeoffset(6),SYSUTCDATETIME())),
+ PlacedAt datetimeoffset(6) NULL, EndedAt datetimeoffset(6) NULL,
+ CONSTRAINT CK_ParkingAssignmentState CHECK((State IN ('reserved','occupied') AND EndedAt IS NULL) OR (State IN ('released','cancelled') AND EndedAt IS NOT NULL)),
+ CONSTRAINT CK_ParkingAssignmentTime CHECK(EndedAt IS NULL OR EndedAt>=StartedAt));
+IF COL_LENGTH(N'dbo.ParkingAssignments',N'PlacedAt') IS NULL
+ALTER TABLE dbo.ParkingAssignments ADD PlacedAt datetimeoffset(6) NULL;
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE name=N'UX_ParkingActivePosition' AND object_id=OBJECT_ID(N'dbo.ParkingAssignments'))
+CREATE UNIQUE INDEX UX_ParkingActivePosition ON dbo.ParkingAssignments(PositionId) WHERE EndedAt IS NULL;
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE name=N'UX_ParkingActiveLoad' AND object_id=OBJECT_ID(N'dbo.ParkingAssignments'))
+CREATE UNIQUE INDEX UX_ParkingActiveLoad ON dbo.ParkingAssignments(LoadId) WHERE EndedAt IS NULL;
+
+IF OBJECT_ID(N'dbo.ParkingAudit',N'U') IS NULL
+CREATE TABLE dbo.ParkingAudit (
+ AuditId bigint IDENTITY(1,1) NOT NULL PRIMARY KEY,
+ PositionId varchar(3) NOT NULL REFERENCES dbo.ParkingPositions(PositionId),
+ LoadId uniqueidentifier NULL REFERENCES dbo.ParkingLoads(LoadId),
+ Action varchar(24) NOT NULL, PositionVersion int NOT NULL,
+ Reason nvarchar(1000) NOT NULL, ReportedBy nvarchar(80) NOT NULL,
+ ServiceAccount nvarchar(256) NOT NULL, RequestId uniqueidentifier NOT NULL UNIQUE,
+ BeforeState nvarchar(max) NOT NULL, AfterState nvarchar(max) NOT NULL,
+ RecordedAt datetimeoffset(6) NOT NULL DEFAULT (CONVERT(datetimeoffset(6),SYSUTCDATETIME())),
+ CONSTRAINT UQ_ParkingAuditVersion UNIQUE(PositionId,PositionVersion),
+ CONSTRAINT CK_ParkingAuditVersion CHECK(PositionVersion>0),
+ CONSTRAINT CK_ParkingAuditAction CHECK(Action IN ('initial-confirmed','reserved','placement-confirmed','released','cancelled','marked-unconfirmed')),
+ CONSTRAINT CK_ParkingAuditReason CHECK(LEN(LTRIM(RTRIM(Reason)))>=5),
+ CONSTRAINT CK_ParkingAuditStaff CHECK(LEN(LTRIM(RTRIM(ReportedBy)))>=2),
+ CONSTRAINT CK_ParkingAuditJson CHECK(ISJSON(BeforeState)=1 AND ISJSON(AfterState)=1));
+"""
+
+POSITION_IDS = tuple(lane+str(n) for n in range(1,26) for lane in 'AB')
+
+def valid_position(value):
+    return isinstance(value,str) and re.fullmatch(r'[AB](?:[1-9]|1[0-9]|2[0-5])',value) is not None
+
+def initialize_parking(db):
+    # Serialize additive setup across processes without resetting any record.
+    result=db.execute("DECLARE @r int; EXEC @r=sys.sp_getapplock @Resource='TrolleyParkingSchema',@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=15000; SELECT @r;").fetchone()[0]
+    if result<0:raise RuntimeError('Parking schema is busy')
+    db.execute(PARKING_SCHEMA)
+    for position in POSITION_IDS:
+        db.execute('IF NOT EXISTS(SELECT 1 FROM dbo.ParkingPositions WITH (UPDLOCK,HOLDLOCK) WHERE PositionId=?) INSERT INTO dbo.ParkingPositions (PositionId,Lane,PositionNumber) VALUES (?,?,?)',position,position,position[0],int(position[1:]))
+
+def counts_for(positions):
+    counts={'total':len(positions),'available':0,'reserved':0,'occupied':0,'needsCheck':0}
+    for position in positions:counts[position['status'] if position['status']!='needs-check' else 'needsCheck']+=1
+    return counts
+
+class ParkingStore:
+    def __init__(self,database=DEFAULT_DATABASE):self.database=database
+
+    def snapshot(self):
+        with connect(self.database) as db:
+            rows=db.execute('''SELECT p.PositionId,p.Lane,p.PositionNumber,p.State,p.Version,
+              CONVERT(nvarchar(40),p.UpdatedAt,127),CONVERT(nvarchar(40),p.LastConfirmedAt,127),
+              a.AssignmentId,a.LoadId,a.State,CONVERT(nvarchar(40),a.StartedAt,127),
+              l.WorkOrder,l.MaterialCode,l.Description,l.Quantity,l.Unit,CONVERT(nvarchar(40),a.PlacedAt,127),
+              w.State,w.RowNumber,CONVERT(nvarchar(40),w.WrittenAt,127),w.LastError,
+              CASE WHEN evidence.Action='released' AND JSON_VALUE(evidence.AfterState,'$.automatic')='true' THEN 'paint-scan'
+                   WHEN evidence.Action IN ('initial-confirmed','released','cancelled','placement-confirmed') AND ISNULL(JSON_VALUE(evidence.AfterState,'$.automatic'),'false')<>'true' THEN 'physical-check' ELSE NULL END
+              FROM dbo.ParkingPositions AS p
+              LEFT JOIN dbo.ParkingAssignments AS a ON a.PositionId=p.PositionId AND a.EndedAt IS NULL
+              LEFT JOIN dbo.ParkingLoads AS l ON l.LoadId=a.LoadId
+              LEFT JOIN dbo.ExcelPositionWrites AS w ON w.AssignmentId=a.AssignmentId
+              LEFT JOIN dbo.ParkingAudit evidence ON evidence.PositionId=p.PositionId AND evidence.PositionVersion=p.Version
+              ORDER BY p.PositionNumber,p.Lane''').fetchall()
+        if len(rows)!=50 or {r[0] for r in rows}!=set(POSITION_IDS):
+            raise RuntimeError('Parking inventory is incomplete')
+        positions=[];uncertain=False
+        for r in rows:
+            assignment=None
+            if r[7] is not None:
+                assignment={'id':str(r[7]).lower(),'loadId':str(r[8]).lower(),'status':r[9],
+                            'startedAt':r[10],'workOrder':r[11],'materialCode':r[12],
+                            'description':r[13],'quantity':format(r[14].normalize(),'f'),'unit':r[15],'placedAt':r[16],
+                            'automatic':r[9]=='reserved' and r[17] is not None,
+                            'instruction':{'status':r[17],'row':r[18],'savedAt':r[19],'reason':r[20]} if r[17] else None}
+            state=r[3]
+            consistent=(state=='needs-check' and assignment is None) or (state=='available' and assignment is None and r[6] is not None) or (state in ('reserved','occupied') and assignment is not None and assignment['status']==state)
+            if not consistent:state='needs-check';assignment=None;uncertain=True
+            positions.append({'id':r[0],'lane':r[1].strip(),'number':r[2],'status':state,
+                              'version':r[4],'updatedAt':r[5],'lastConfirmedAt':r[6],
+                              'assignment':assignment,'availabilityBasis':r[21] if state=='available' else None})
+        return {'storage':'sqlserver','positions':positions,'counts':counts_for(positions),
+                'checkedAt':datetime.now(timezone.utc).isoformat(),
+                'warning':'Some parking records need review; affected positions remain unconfirmed.' if uncertain else None,
+                'capabilities':{'initialCheck':True,'sourceImport':True,'placement':True,'release':False}}
+
+    def history(self,position,before=None):
+        if not valid_position(position):raise ValueError('Invalid position')
+        if before is not None and (type(before) is not int or not 0<before<=9223372036854775807):raise ValueError('Invalid audit cursor')
+        with connect(self.database) as db:
+            rows=db.execute('''SELECT TOP (21) AuditId,PositionId,LoadId,Action,PositionVersion,
+              Reason,ReportedBy,ServiceAccount,CONVERT(varchar(36),RequestId),BeforeState,
+              AfterState,CONVERT(nvarchar(40),RecordedAt,127)
+              FROM dbo.ParkingAudit WHERE PositionId=? AND (? IS NULL OR AuditId<?)
+              ORDER BY AuditId DESC''',position,before,before).fetchall()
+        items=[{'auditId':r[0],'positionId':r[1],'loadId':str(r[2]).lower() if r[2] else None,
+                'action':r[3],'version':r[4],'reason':r[5],'reportedBy':r[6],
+                'serviceAccount':r[7],'requestId':r[8].lower(),'before':json.loads(r[9]),
+                'after':json.loads(r[10]),'recordedAt':r[11]} for r in rows[:20]]
+        return {'items':items,'nextBefore':items[-1]['auditId'] if len(rows)>20 else None,'storage':'sqlserver'}
+
+    def confirm_initial(self,position,payload):
+        value=validate_initial(position,payload)
+        with connect(self.database) as db:
+            # Serialize initial checks, including retries sharing a request ID.
+            result=db.execute("DECLARE @r int; EXEC @r=sys.sp_getapplock @Resource='TrolleyParkingInitialCheck',@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=10000; SELECT @r;").fetchone()[0]
+            if result<0:raise RuntimeError('Initial check is busy')
+            old=db.execute('SELECT PositionId,AfterState,AuditId,PositionVersion FROM dbo.ParkingAudit WHERE RequestId=?',value['requestId']).fetchone()
+            if old:
+                if old[0]!=position or json.loads(old[1]).get('initialRequest')!=value:raise ValueError('Request ID reused with different details')
+                return {'positionId':position,'version':old[3],'auditId':old[2],'storage':'sqlserver'}
+            row=db.execute('SELECT State,Version FROM dbo.ParkingPositions WITH (UPDLOCK,HOLDLOCK) WHERE PositionId=?',position).fetchone()
+            active=db.execute('SELECT AssignmentId FROM dbo.ParkingAssignments WITH (UPDLOCK,HOLDLOCK) WHERE PositionId=? AND EndedAt IS NULL',position).fetchone()
+            derived=bool(row and row[0]=='available' and db.execute("SELECT 1 FROM dbo.ParkingAudit WHERE PositionId=? AND PositionVersion=? AND Action='released' AND JSON_VALUE(AfterState,'$.automatic')='true'",position,row[1]).fetchone())
+            if not row or row[1]!=value['expectedVersion'] or (row[0]!='needs-check' and not derived) or active:
+                raise Conflict('This space changed or is already confirmed. Refresh and check its current details.')
+            load_id=None
+            if value['status']=='occupied':
+                load_id=str(uuid.uuid4());load=value['load']
+                db.execute('INSERT INTO dbo.ParkingLoads (LoadId,WorkOrder,MaterialCode,Description,Quantity,Unit) VALUES (?,?,?,?,?,?)',load_id,load['workOrder'],load['materialCode'],load['description'],Decimal(load['quantity']),load['unit'])
+                # The check time is not a known historical arrival time.
+                db.execute("INSERT INTO dbo.ParkingAssignments (AssignmentId,LoadId,PositionId,State,PlacedAt) VALUES (?,?,?,'occupied',NULL)",str(uuid.uuid4()),load_id,position)
+            version=row[1]+1
+            db.execute('UPDATE dbo.ParkingPositions SET State=?,Version=?,UpdatedAt=SYSUTCDATETIME(),LastConfirmedAt=SYSUTCDATETIME() WHERE PositionId=?',value['status'],version,position)
+            before={'status':row[0],'version':row[1]}
+            after={'status':value['status'],'version':version,'loadId':load_id,'load':value['load'],'initialRequest':value}
+            audit=db.execute("INSERT INTO dbo.ParkingAudit (PositionId,LoadId,Action,PositionVersion,Reason,ReportedBy,ServiceAccount,RequestId,BeforeState,AfterState) OUTPUT INSERTED.AuditId VALUES (?,?,'initial-confirmed',?,?,?,?,?,?,?)",position,load_id,version,value['reason'],value['reportedBy'],getpass.getuser(),value['requestId'],json.dumps(before,ensure_ascii=False),json.dumps(after,ensure_ascii=False)).fetchone()[0]
+        return {'positionId':position,'version':version,'auditId':audit,'storage':'sqlserver'}
+
+def validate_initial(position,payload):
+    if not valid_position(position) or not isinstance(payload,dict) or set(payload)!={'expectedVersion','requestId','status','reportedBy','reason','load'}:raise ValueError('Invalid initial check')
+    version=payload['expectedVersion']
+    if type(version) is not int or not 0<=version<2147483647:raise ValueError('Invalid version')
+    def text(value,minimum,maximum):
+        if not isinstance(value,str):raise ValueError('Invalid text')
+        result=value.strip()
+        if not minimum<=len(result)<=maximum or len(result.encode('utf-16-le'))//2>maximum or any(ord(c)<32 for c in result):raise ValueError('Invalid text length')
+        return result
+    request=text(payload['requestId'],36,36)
+    if str(uuid.UUID(request))!=request.lower():raise ValueError('Invalid request ID')
+    status=payload['status']
+    if status not in ('available','occupied'):raise ValueError('Choose empty or occupied')
+    load=payload['load']
+    if status=='available':
+        if load is not None:raise ValueError('Empty space cannot have a load')
+    else:
+        if not isinstance(load,dict) or set(load)-{'workOrder','materialCode','description','quantity','unit'} or not {'workOrder','quantity','unit'}<=set(load):raise ValueError('Invalid load')
+        quantity=load['quantity']
+        if not isinstance(quantity,str) or re.fullmatch(r'[0-9]{1,15}(?:\.[0-9]{1,3})?',quantity) is None:raise ValueError('Quantity must be positive with up to three decimal places')
+        try:amount=Decimal(quantity)
+        except InvalidOperation:raise ValueError('Invalid quantity')
+        if amount<=0 or amount>=Decimal('1000000000000000'):raise ValueError('Invalid quantity')
+        if load['unit'] not in ('sets','pcs'):raise ValueError('Invalid unit')
+        load={'workOrder':text(load['workOrder'],1,40),'materialCode':text('' if load.get('materialCode') is None else load['materialCode'],0,40) or None,'description':text('' if load.get('description') is None else load['description'],0,200) or None,'quantity':format(amount.normalize(),'f'),'unit':load['unit']}
+    return {'expectedVersion':version,'requestId':request.lower(),'status':status,'reportedBy':text(payload['reportedBy'],2,80),'reason':text(payload['reason'],5,1000),'load':load}

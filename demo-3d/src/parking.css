@@ -1,0 +1,218 @@
+@font-face{font-family:"Sarabun";font-style:normal;font-weight:400;font-display:swap;src:url("./fonts/Sarabun-Regular.ttf") format("truetype")}
+.model-advice{padding:10px 12px;background:#e4f6fc;border-left:4px solid #007da5;border-radius:5px;font-size:13px;line-height:1.6}.model-advice:empty{display:none}
+.review-controls{display:flex;flex-wrap:wrap;align-items:end;gap:10px}.review-controls label{min-width:150px;flex:1}
+#live-start-dialog{width:min(820px,calc(100vw - 28px));max-height:88vh;overflow:auto;overscroll-behavior:contain}
+#live-start-dialog .help-heading{position:sticky;top:-25px;background:#fff;z-index:1;padding:10px 0;border-bottom:1px solid #d1dae0}
+.live-start-toolbar{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.live-start-sources{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}
+.live-start-sources article{padding:12px;border:1px solid #a6c7d2;border-top:4px solid #008bb6;border-radius:7px;background:#f0faff;min-width:0}
+.live-start-sources p{margin:7px 0;font-size:13px;overflow-wrap:anywhere}
+.live-start-sources small{display:block;margin-top:6px;color:#36515d;overflow-wrap:anywhere}
+.live-start-blockers{padding:12px 14px 12px 32px;background:#fff2cc;border:1px solid #c49a39;border-radius:7px;color:#63470e}
+.live-start-blockers[hidden],#live-start-confirmation[hidden]{display:none}
+#live-start-form .start-ack{display:flex;align-items:flex-start;gap:10px;font-weight:400}
+#live-start-form input[type=checkbox]{width:18px;height:18px;margin:4px 0;flex:none}
+#live-start-review,#live-start-confirm{background:#02b3ec;border-color:#0094c2;color:#102a35;font-weight:600}
+#live-start-review:disabled,#live-start-confirm:disabled{background:#eaeaea;border-color:#cfcfcf;color:#666}
+#live-start-message{padding:10px 0;overflow-wrap:anywhere}#live-start-history li,#live-start-receipt{overflow-wrap:anywhere}#live-start-receipt p,#live-start-history p{font-size:12px;line-height:1.7}#live-start-history li{margin-bottom:18px}
+@media(max-width:600px){.live-start-sources{grid-template-columns:minmax(0,1fr)}#live-start-dialog{padding:18px}.live-start-toolbar button{flex:1;min-width:120px}#live-start-dialog .help-heading{top:-18px}.review-controls button{flex:1}}
+.parking-position[data-model-match="true"]{outline:3px solid #e87f00;outline-offset:2px}
+#finishing-dialog{width:min(820px,calc(100vw - 28px));max-height:88vh;overflow:auto}
+.finishing-controls{display:flex;align-items:end;gap:12px;flex-wrap:wrap}.finishing-controls label{display:grid;gap:6px;flex:1;min-width:180px;font-size:13px}.finishing-controls select{font:inherit;padding:10px;border:1px solid #aebdc9;border-radius:7px;background:#fff;color:#173f50;max-width:100%}
+.finishing-load{border:1px solid #c7d9e1;border-left:4px solid #008cb5;border-radius:7px;padding:14px;margin:10px 0;background:#f8fcfe}.finishing-load p{overflow-wrap:anywhere;font-size:13px;line-height:1.6}.finishing-load h3{color:#005c79}
+@font-face{font-family:"Sarabun";font-style:normal;font-weight:500;font-display:swap;src:url("./fonts/Sarabun-Medium.ttf") format("truetype")}
+@font-face{font-family:"Sarabun";font-style:normal;font-weight:600;font-display:swap;src:url("./fonts/Sarabun-SemiBold.ttf") format("truetype")}
+@font-face{font-family:"Sarabun";font-style:normal;font-weight:700;font-display:swap;src:url("./fonts/Sarabun-Bold.ttf") format("truetype")}
+:root{font-family:Inter,"Segoe UI",Arial,sans-serif;color:#172b48;background:#f3f6fa;font-synthesis:none}*{box-sizing:border-box}body{margin:0}button,a{touch-action:manipulation}button{font:inherit;font-size:13px;border:1px solid #d5dfeb;border-radius:8px;background:#fff;color:#244365;padding:9px 13px;cursor:pointer}button:hover:not(:disabled){background:#eef4ff;border-color:#92b1e8}button:disabled{background:#f1f4f8;color:#708096;cursor:not-allowed}button:focus-visible,a:focus-visible{outline:3px solid #80b2ff;outline-offset:3px}a{color:#285cdb}.parking-header{display:flex;align-items:center;gap:32px;min-height:70px;padding:16px 32px;border-bottom:1px solid #e0e7f0;background:#fff}.brand{display:inline-flex;align-items:center;gap:10px;color:#142744;font-size:20px;font-weight:700;text-decoration:none;white-space:nowrap}.brand svg{width:24px;height:24px;flex:none}.header-section{font-size:13px;color:#5e7089}.header-actions{margin-left:auto;display:flex;align-items:center;gap:14px}.phase-badge{padding:5px 9px;border-radius:5px;background:#fff2d4;color:#80550a;font-size:12px;font-weight:600}.parking-main{max-width:1510px;margin:auto;padding:28px 32px 20px}.page-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:23px}.eyebrow{font-size:11px;letter-spacing:.12em;color:#5c7293;font-weight:700;margin:0 0 8px}h1{font-size:30px;line-height:1.2;margin:0 0 8px}h2,h3{margin:0}h2{font-size:17px}h3{font-size:15px}.intro{font-size:14px;color:#5c6d83;margin:0}.source-note{display:flex;align-items:center;gap:9px;font-size:12px;color:#58708a}.source-lock{background:#e9f4ee;color:#216347;font-size:11px;padding:5px 7px;border-radius:5px;white-space:nowrap}.parking-totals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.parking-metric{background:#fff;border:1px solid #dfe7f0;border-radius:11px;padding:17px 20px;display:grid;grid-template-columns:1fr auto;gap:7px 14px;align-items:center}.parking-metric>span{font-size:13px;display:flex;align-items:center;gap:7px}.parking-metric strong{font-size:28px;grid-column:2;grid-row:1/3;font-variant-numeric:tabular-nums}.parking-metric small{font-size:11px;color:#65758b}.state-dot{display:inline-block;width:8px;height:8px;border-radius:50%;flex:none;background:#77879b}.state-dot.available{background:#2e8563}.state-dot.reserved{background:#b38320}.state-dot.occupied{background:#386bdd}.setup-notice{display:flex;align-items:center;gap:12px;margin-top:18px;padding:13px 16px;border:1px solid #e4d7b4;border-radius:8px;background:#fff9e9;font-size:12px;line-height:1.65;color:#6b572c}.notice-symbol{display:grid;place-items:center;width:19px;height:19px;border-radius:50%;border:1px solid #a48d58;font-weight:700;flex:none}.parking-source-status{display:flex;align-items:center;gap:28px;margin:16px 0 22px;padding:0 2px}.parking-source-status>div{display:flex;align-items:center;gap:8px;font-size:12px}.parking-source-status span{color:#667991}.parking-source-status strong{font-size:12px;font-weight:600}.parking-source-status button{margin-left:auto;font-size:12px}.parking-source-status [data-state="available"]{color:#28704e}.parking-source-status [data-state="unavailable"]{color:#9b4a36}.parking-workspace{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:22px;align-items:start}.parking-board,.position-details,.worker-panel{border:1px solid #dce5ef;border-radius:12px;background:#fff}.parking-board{padding:23px 25px}.board-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:24px}.board-heading p{font-size:12px;color:#667b96;margin:6px 0 0}.board-count{font-size:11px;color:#5c7191;white-space:nowrap;background:#f0f4fa;border-radius:5px;padding:5px 8px}.lane-headings{display:grid;grid-template-columns:1fr 1fr;gap:62px;margin-bottom:14px}.lane-headings h3{display:flex;justify-content:space-between;align-items:center;font-size:14px}.lane-headings h3 span{font-size:11px;color:#7c8ca1;font-weight:400}.parking-positions{display:grid;grid-template-columns:1fr 1fr;gap:6px 62px;position:relative}.parking-positions:before{content:"";position:absolute;top:0;bottom:0;left:50%;border-left:1px dashed #d8e1eb;pointer-events:none}.parking-position{width:100%;min-height:37px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 12px;background:#f3f6fa;border-color:#dce4ee;border-radius:5px;text-align:left}.parking-position strong{font-size:13px;font-weight:650;font-variant-numeric:tabular-nums}.slot-state{font-size:11px;color:#708197}.parking-position[aria-pressed="true"]{border-color:#3569e7;background:#eaf0ff;box-shadow:inset 0 0 0 1px #3569e7}.parking-position[aria-pressed="true"] strong{color:#2253bd}.map-legend{display:flex;justify-content:space-between;gap:12px;margin-top:16px;font-size:11px;color:#6c7e96}.map-legend>span:first-child{display:flex;align-items:center;gap:6px}.parking-inspector{display:grid;gap:16px;position:sticky;top:18px}.position-details,.worker-panel{padding:20px}.detail-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}.detail-heading h2{font-size:24px}.position-status{font-size:11px;color:#62748b;padding:4px 7px;border-radius:4px;background:#edf1f6}#position-lane{font-size:12px;color:#5e7492;margin:7px 0 18px}#position-summary{border-left:2px solid #8aaceb;padding-left:11px;color:#566d8a;font-size:12px;line-height:1.7}dl{margin:17px 0 0}dl>div{display:flex;justify-content:space-between;align-items:start;gap:12px;margin:13px 0;font-size:12px}dt{color:#71829a}dd{margin:0;text-align:right;color:#354b6c}.step-caption{display:flex;align-items:center;gap:7px;font-size:11px;color:#3c64a6;margin-bottom:10px}.step-caption>span{display:grid;place-items:center;width:20px;height:20px;background:#edf2fc;border-radius:5px;font-weight:700}.worker-panel p{font-size:12px;color:#687d97;line-height:1.65;margin:9px 0 14px}.worker-panel button{display:block;width:100%;margin-top:9px}.worker-panel .action-requirement{font-size:11px;margin:12px 0 0}.parking-footer{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;font-size:11px;color:#73839a;padding-top:20px;line-height:1.7}dialog{width:min(650px,calc(100% - 30px));max-height:85vh;border:1px solid #d5dfed;border-radius:13px;padding:25px;color:#263c5d;box-shadow:0 15px 70px #1839612b}dialog::backdrop{background:#162d4c55}.help-heading{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:20px}dialog p,dialog li{font-size:13px;line-height:1.8}dialog ol,dialog ul{padding-left:22px}dialog li{margin-bottom:9px}.help-boundary{background:#f2f5fa;padding:12px;border-radius:7px}.noscript-message{padding:20px;background:#fff1d7;margin:20px;border-radius:8px}@media(max-width:1100px){.parking-source-status{gap:15px;flex-wrap:wrap}.parking-workspace{grid-template-columns:minmax(0,1fr) 290px}.parking-main{padding:24px}.parking-board{padding:20px}.parking-positions,.lane-headings{column-gap:36px}.source-note{max-width:200px;line-height:1.6}.parking-metric{padding:15px}}@media(max-width:780px){.parking-header{padding:14px 18px;gap:15px;flex-wrap:wrap}.header-section{display:none}.parking-main{padding:20px 16px}.page-heading{display:block}.source-note{margin-top:14px;max-width:none}.parking-totals{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.parking-workspace{grid-template-columns:1fr}.parking-inspector{position:static;grid-template-columns:1fr 1fr}.position-details{grid-column:1/-1}.parking-source-status{gap:12px 18px}.parking-source-status button{margin-left:0}.lane-headings h3 span{display:none}.parking-metric strong{font-size:25px}.parking-footer{padding-bottom:10px}}@media(max-width:460px){.brand{font-size:17px}.brand svg{width:22px;height:22px}.header-actions{gap:8px}.header-actions button{font-size:11px;padding:7px 8px}.phase-badge{font-size:11px}.parking-header{padding:12px;gap:10px}.parking-main{padding:20px 12px}.parking-inspector{grid-template-columns:1fr}.position-details{grid-column:auto}.parking-board{padding:17px 14px}.board-heading{align-items:flex-start}.board-count{display:none}.parking-positions,.lane-headings{column-gap:28px}.parking-position{padding:8px;min-height:42px}.slot-state{font-size:11px}.parking-metric{padding:13px 12px}.parking-metric>span{font-size:12px}.parking-metric small{font-size:11px}.parking-metric strong{font-size:24px}h1{font-size:27px}.intro{line-height:1.65}.parking-source-status>div{font-size:11px}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+
+/* Desktop: two horizontal lanes and three compact work panels, without clipping. */
+@media (min-width: 1000px) {
+ .parking-header { min-height:54px; padding:12px 24px; }
+ .parking-main { max-width:none; padding:18px 24px 14px; }
+ .page-heading { margin-bottom:14px; }
+ .eyebrow { margin-bottom:5px; }
+ h1 { font-size:26px; margin-bottom:5px; }
+ .intro { font-size:13px; }
+ .source-note { max-width:none; }
+ .parking-metric { padding:12px 16px; }
+ .parking-metric strong { font-size:25px; }
+ .setup-notice { margin-top:12px; padding:9px 13px; }
+ .parking-source-status { margin:10px 0 14px; }
+ .parking-workspace { grid-template-columns:minmax(0,1fr); gap:14px; }
+ .parking-board { padding:14px 18px; }
+ .board-heading { margin-bottom:12px; }
+ .board-heading p { display:none; }
+ .lane-headings { position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip-path:inset(50%); }
+ .parking-positions { grid-template-columns:56px repeat(25,minmax(0,1fr)); grid-template-rows:42px 42px; gap:18px 4px; }
+ .parking-positions::before, .parking-positions::after { position:static; display:grid; place-items:center start; border:0; color:#29466c; font-size:12px; font-weight:650; }
+ .parking-positions::before { content:"Lane A"; grid-column:1; grid-row:1; }
+ .parking-positions::after { content:"Lane B"; grid-column:1; grid-row:2; }
+ .parking-position { grid-column:var(--slot-column); justify-content:center; min-height:42px; padding:7px 2px; }
+ .parking-position[data-lane="A"] { grid-row:1; }
+ .parking-position[data-lane="B"] { grid-row:2; }
+ .parking-position .slot-state { display:none; }
+ .map-legend { margin-top:9px; }
+ .parking-inspector { position:static; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; align-items:stretch; }
+ .position-details,.worker-panel { padding:14px 16px; }
+ .detail-heading h2 { font-size:21px; }
+ #position-lane { margin:4px 0 9px; }
+ #position-summary { line-height:1.45; }
+ dl { margin-top:9px; }
+ dl>div { margin:7px 0; }
+ .step-caption { margin-bottom:7px; }
+ .worker-panel p { margin:6px 0 9px; line-height:1.45; }
+ .worker-panel button { margin-top:7px; padding:7px 10px; }
+ .worker-panel .action-requirement { display:none; }
+ .parking-footer { padding-top:12px; }
+}
+@media (min-width:1000px) and (max-height:820px) {
+ .parking-header { min-height:50px; padding-top:10px; padding-bottom:10px; }
+ .parking-main { padding:12px 20px 10px; }
+ .eyebrow { display:none; }
+ .page-heading { margin-bottom:11px; }
+ .parking-metric { padding:9px 14px; }
+ .parking-metric small { display:none; }
+ .parking-metric strong { grid-row:1; font-size:24px; }
+ .setup-notice { padding-top:7px; padding-bottom:7px; margin-top:10px; }
+ .parking-source-status { margin:8px 0 11px; }
+ .parking-board { padding-top:12px; padding-bottom:12px; }
+ .board-heading { margin-bottom:10px; }
+ .parking-footer { padding-top:9px; }
+}
+@media (min-width:1000px) and (max-height:740px) {
+ .parking-header { padding-top:6px; padding-bottom:6px; }
+ .parking-main { padding-top:10px; padding-bottom:8px; }
+ .page-heading { margin-bottom:9px; }
+ h1 { font-size:24px; }
+ .parking-source-status button { padding-top:6px; padding-bottom:6px; }
+ .parking-workspace { gap:12px; }
+ .parking-board { padding-top:10px; padding-bottom:10px; }
+ .parking-positions { grid-template-rows:38px 38px; row-gap:16px; }
+ .parking-position { min-height:38px; }
+ .position-details,.worker-panel { padding-top:12px; padding-bottom:12px; }
+}
+
+.parking-position[data-state="available"]{background:#eaf6ef;border-color:#b7d8c6}
+.parking-position[data-state="reserved"]{background:#fff6df;border-color:#e7d298}
+.parking-position[data-state="occupied"]{background:#edf2ff;border-color:#b5c8f0}
+.position-status[data-state="available"]{background:#eaf6ef;color:#216347}
+.position-status[data-state="reserved"]{background:#fff6df;color:#7c5b12}
+.position-status[data-state="occupied"]{background:#edf2ff;color:#2854af}
+.legend-states{display:flex;gap:14px;flex-wrap:wrap}
+.legend-states>span{display:inline-flex;align-items:center;gap:5px}
+#parking-records-status[data-state="available"]{color:#28704e}
+#parking-records-status[data-state="unavailable"]{color:#9b4a36}
+#parking-material{overflow-wrap:anywhere;max-width:70%}
+
+.inventory-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.inventory-actions button{font-size:12px;padding:6px 10px}
+.check-fields{border:0;padding:0;margin:0;display:grid;gap:14px}.check-fields label{display:grid;gap:6px;font-size:13px;font-weight:600}
+.check-fields input:not([type=checkbox]):not([type=radio]),.check-fields select{width:100%;min-width:0;font:inherit;font-weight:400;padding:9px;border:1px solid #b9c9dd;border-radius:6px;background:#fff;color:#172b48}
+.check-fields input:focus-visible,.check-fields select:focus-visible{outline:3px solid #80b2ff;outline-offset:1px}
+.check-load{display:grid;grid-template-columns:1fr 1fr;gap:12px;border:1px solid #d5dfeb;padding:12px;border-radius:8px;min-width:0}.check-load[hidden]{display:none}.check-load legend{font-size:13px}.check-wide{grid-column:1/-1}
+.check-fields .physical-check{display:flex;align-items:flex-start;gap:9px;font-weight:400;line-height:1.6}.physical-check input{margin-top:4px;flex:none}
+.check-actions{display:flex;justify-content:flex-end}#check-save{background:#285cdb;color:white}#check-save:disabled{background:#aab8ce}
+#check-message{color:#765415;overflow-wrap:anywhere}#parking-history-items{padding-left:22px}#parking-history-items li{border-bottom:1px solid #dde5ef;padding:10px 0;overflow-wrap:anywhere}#parking-history-items p{margin:4px 0}#parking-history-items small{color:#647890}
+@media(max-width:460px){#initial-check-dialog,#parking-history-dialog{padding:18px}.check-load{grid-template-columns:1fr}.check-wide{grid-column:auto}}
+
+@media(min-width:1000px) and (max-height:820px){.position-details dl{margin-top:6px}.position-details dl>div{margin:4px 0}.inventory-actions{margin-top:8px}}
+
+@media(min-width:1000px) and (max-height:740px){.position-details dl{margin-top:4px}.inventory-actions{margin-top:4px}}
+
+#excel-records-dialog{width:min(980px,calc(100% - 30px))}.excel-controls{display:grid;grid-template-columns:1.2fr 1fr auto;align-items:end;gap:12px}.excel-controls label{display:grid;gap:6px;font-size:12px}.excel-controls select,.excel-controls input{min-width:0;width:100%;padding:9px;border:1px solid #bdcde1;border-radius:6px;background:#fff;color:#172b48;font:inherit}
+.excel-boundary{background:#f0f5fc;border-radius:7px;padding:10px 12px}#excel-read-info{color:#61738c;font-size:11px}#excel-message{font-size:12px}.excel-record{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px;padding:14px 0;border-top:1px solid #dfe7f0}.excel-record strong{font-size:14px}.excel-record p{margin:4px 0;overflow-wrap:anywhere}.excel-record small{color:#6b7b90;font-size:11px}.excel-record button{font-size:12px;white-space:nowrap}#excel-open{margin-left:auto}.parking-source-status #refresh-parking-status{margin-left:0}
+@media(max-width:780px){.excel-controls{grid-template-columns:1fr}.excel-record{grid-template-columns:1fr}.excel-record button{justify-self:start}#excel-records-dialog{padding:18px}#excel-open{margin-left:0}}
+
+#incoming-dialog{width:min(850px,calc(100% - 30px))}#incoming-counts{font-variant-numeric:tabular-nums;color:#29517d;font-weight:600}#incoming-read-info{font-size:11px;color:#61738c;line-height:1.7}.incoming-record{padding:14px 0;border-bottom:1px solid #dce5ef;overflow-wrap:anywhere}.incoming-record p{margin:4px 0}.incoming-record strong{font-size:14px}.incoming-record small{font-size:11px;color:#61738c}#incoming-more{margin-top:14px}
+
+@media(min-width:1000px){.worker-panel #incoming-counts{margin:4px 0}}
+
+#placement-dialog{width:min(660px,calc(100% - 30px))}#reservations-dialog{width:min(820px,calc(100% - 30px))}.placement-actions{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;margin-top:14px}#placement-save{background:#285cdb;color:#fff}#placement-save:disabled{background:#aab8ce}#placement-message{color:#765415;overflow-wrap:anywhere}#placement-record{overflow-wrap:anywhere}.reservation-record{padding:14px 0;border-bottom:1px solid #dce5ef;overflow-wrap:anywhere}.reservation-record p{margin:5px 0}.incoming-review{margin-top:10px}#placement-position-label[hidden],#placement-quantity-label[hidden]{display:none}
+
+#outgoing-dialog{width:min(850px,calc(100% - 30px))}#release-dialog{width:min(660px,calc(100% - 30px))}#release-record,#release-message{overflow-wrap:anywhere}#release-message{color:#765415}#release-save{margin-top:16px;background:#285cdb;color:white}#release-save:disabled{background:#aab8ce}#outgoing-read-info{font-size:11px;color:#61738c;line-height:1.7}#outgoing-list button{margin-top:10px}
+
+#reviews-dialog,#review-detail-dialog{width:min(900px,calc(100% - 30px))}#review-detail-dialog h3{margin-top:22px}.review-controls{display:flex;gap:12px;align-items:end;flex-wrap:wrap}.review-controls label{display:grid;gap:6px;font-size:13px}.review-controls select{font:inherit;padding:8px;border:1px solid #bdcde1;border-radius:6px;background:#fff;color:#172b48}.review-warning{background:#fff7e2;padding:12px;border-radius:8px;line-height:1.6}.review-muted{font-size:12px;color:#61738c;line-height:1.6}#review-history li,#review-notes li{padding:12px 0;border-bottom:1px solid #dce5ef;overflow-wrap:anywhere}#review-history p,#review-notes p{margin:5px 0}#review-history small,#review-notes small{font-size:11px;color:#61738c}#review-form{margin-top:20px}#review-save{background:#285cdb;color:white}#review-save:disabled{background:#aab8ce}#review-save-message{overflow-wrap:anywhere;color:#765415}.check-fields textarea{font:inherit;width:100%;padding:9px;border:1px solid #b9c9dd;border-radius:6px;resize:vertical}.check-fields textarea:focus-visible{outline:3px solid #80b2ff;outline-offset:1px}@media(max-width:780px){#reviews-dialog,#review-detail-dialog{padding:18px}.header-actions{flex-wrap:wrap}}
+
+#release-position-choice{border:1px solid #cbd8e8;border-radius:9px;padding:12px;margin:0;min-width:0}#release-position-choice[hidden]{display:none}#release-position-choice legend{font-weight:650;padding:0 5px}#release-position-choice>p{font-size:12px;line-height:1.6;margin:0 0 10px}.check-fields .release-choice{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid #cbd8e8;border-radius:8px;cursor:pointer;background:#f7f9fc;margin-top:8px}.release-choice:has(input:checked){border-color:#285cdb;background:#edf3ff}.release-choice input{margin-top:7px;flex:none}.release-choice>span{display:grid;gap:5px;min-width:0;overflow-wrap:anywhere;font-weight:400}.release-choice strong{font-size:22px;color:#234f9f}.release-choice small{font-size:11px;color:#61738c}
+
+.check-fields .release-choice input[type=radio]{width:18px;min-width:18px;height:18px;padding:0;flex:0 0 18px}
+
+/* Bendix Thailand-inspired cyan, charcoal and neutral surfaces; semantic parking statuses stay distinct. */
+:root{font-family:"Sarabun","Segoe UI",Tahoma,sans-serif;--parking-green:#24704e;--parking-amber:#f5ca55;--parking-blue:#02b3ec;--parking-slate:#eaeaea;background:#f1f2f3;color:#1a1a1a}
+.parking-header{background:#ffffff;border-bottom:4px solid #02b3ec;box-shadow:0 2px 8px #00000012}
+.parking-header .brand{color:#1a1a1a;font-weight:700}.parking-header .header-section{color:#4d4d4d}
+.parking-header button{background:#f5f5f5;border-color:#cfcfcf;color:#1a1a1a}
+.parking-header button:hover:not(:disabled){background:#abebff;border-color:#02b3ec}
+.phase-badge{background:#abebff;color:#1a1a1a;font-weight:600}
+.eyebrow{color:#4d4d4d}.intro,.source-note{color:#4d4d4d}
+h1,h2,h3{font-weight:600}h1{letter-spacing:-.02em}
+.parking-board,.position-details,.worker-panel{border-color:#cfcfcf;box-shadow:0 3px 10px #1b344409}
+.parking-metric{background:var(--metric-bg,#fff);border:1px solid var(--metric-border,#cfcfcf);border-left:5px solid var(--metric-color);box-shadow:0 2px 6px #1c344408;color:var(--metric-color)}
+.parking-metric:nth-child(1){--metric-color:#195c3b;--metric-bg:#e0f1e7;--metric-border:#a9d0b8}.parking-metric:nth-child(2){--metric-color:#79530b;--metric-bg:#fff0bd;--metric-border:#dfc169}.parking-metric:nth-child(3){--metric-color:#00617f;--metric-bg:#d9f3fc;--metric-border:#8bcce1}.parking-metric:nth-child(4){--metric-color:#435569;--metric-bg:#e6ecf2;--metric-border:#bdc9d5}
+.parking-metric>span{font-size:15px;font-weight:600}.parking-metric strong{color:var(--metric-color);font-size:29px;font-weight:700;line-height:1.15}.parking-metric small{color:var(--metric-color);font-size:12px}.parking-metric .state-dot{background:var(--metric-color)}
+.state-dot.available{background:#24704e}.state-dot.reserved{background:#956700}.state-dot.occupied{background:#02b3ec}.state-dot.needs-check{background:#727272}
+.setup-notice{background:#fffbe0;border-color:#d2b759;border-left:4px solid #a78011;color:#574616;font-size:12px}
+.notice-symbol{border-color:#927013}.parking-source-status span{color:#4d4d4d}
+.parking-source-status>div,.parking-source-status strong{font-size:12px}
+.parking-board{background:#1a1a1a;border-color:#1a1a1a;border-top:0;box-shadow:0 5px 14px #ffffff14}
+.board-heading h2{color:#ffffff}.board-heading p{color:#cfcfcf}.board-count{background:#333333;color:#ffffff}
+.parking-positions::before,.parking-positions::after,.lane-headings h3{color:#eaeaea!important}
+.parking-position[data-state="available"],.position-status[data-state="available"]{background:#24704e;border-color:#529578;color:#fff;--slot-bg:#24704e;--slot-ink:#fff}
+.parking-position[data-state="reserved"],.position-status[data-state="reserved"]{background:#f5ca55;border-color:#f8dc95;color:#4d380c;--slot-bg:#f5ca55;--slot-ink:#4d380c}
+.parking-position[data-state="occupied"],.position-status[data-state="occupied"]{background:#02b3ec;border-color:#64d2f4;color:#102a35;--slot-bg:#02b3ec;--slot-ink:#102a35}
+.parking-position[data-state="needs-check"],.position-status[data-state="needs-check"]{background:#eaeaea;border-color:#cfcfcf;color:#4d4d4d;--slot-bg:#eaeaea;--slot-ink:#4d4d4d}
+.parking-position{border-radius:6px}.parking-position strong{font-size:14px;font-weight:600}.parking-position strong,.parking-position .slot-state{color:inherit}
+.parking-position[data-state]:hover:not(:disabled){background:var(--slot-bg);color:var(--slot-ink);filter:brightness(1.08);border-color:#fff}
+.parking-position[aria-pressed="true"]{outline:2px solid #02b3ec;outline-offset:2px;box-shadow:inset 0 0 0 2px #fff}
+.parking-position[aria-pressed="true"] strong{color:inherit}
+.position-status{font-size:12px;font-weight:500}.map-legend{color:#eaeaea}.map-legend .state-dot.available{background:#61c48b}.map-legend .state-dot.reserved{background:#f5ca55}.map-legend .state-dot.occupied{background:#02b3ec}.map-legend .state-dot.needs-check{background:#eaeaea}
+.step-caption{color:#4d4d4d;font-weight:500;font-size:12px}.step-caption>span{background:#abebff;color:#1a1a1a}
+.worker-panel p,#position-lane,#position-summary,dt{color:#4d4d4d}.worker-panel p,dl>div{font-size:13px}.worker-panel .action-requirement{font-size:12px}
+.parking-footer{color:#4d4d4d;font-size:12px}
+button{border-color:#b3b3b3;color:#1a1a1a;font-weight:500;font-size:13px}
+button:hover:not(:disabled){border-color:#02b3ec;background:#e6f8ff}
+button:disabled{background:#f1f1f1;color:#727272;border-color:#d6d6d6}
+.worker-panel button:not(:disabled),#check-save,#placement-save,#release-save,#review-save{background:#02b3ec;border-color:#02b3ec;color:#102a35}
+.worker-panel button:hover:not(:disabled),#check-save:hover:not(:disabled),#placement-save:hover:not(:disabled),#release-save:hover:not(:disabled),#review-save:hover:not(:disabled){background:#abebff;border-color:#abebff}
+#check-save:disabled,#placement-save:disabled,#release-save:disabled,#review-save:disabled{background:#eaeaea;border-color:#d6d6d6;color:#6b6b6b}
+button:focus-visible,a:focus-visible{outline:3px solid #007ea8;outline-offset:3px}
+.parking-header button:focus-visible,.parking-header a:focus-visible,.parking-position:focus-visible{outline:3px solid #02b3ec;outline-offset:3px}
+dialog{font-family:"Sarabun","Segoe UI",Tahoma,sans-serif;color:#1a1a1a;border-color:#b3b3b3}dialog::backdrop{background:#00000070}
+dialog p,dialog li{font-size:14px;line-height:1.65}.check-fields label{font-size:14px;font-weight:500}.check-fields input:focus-visible,.check-fields select:focus-visible,.check-fields textarea:focus-visible{outline-color:#02b3ec}
+.excel-boundary,.help-boundary{background:#eaf8ff;color:#344a53}.release-choice:has(input:checked){border-color:#007ea8;background:#e5f8ff}.release-choice strong{color:#006e91}.check-fields input[type=radio],.check-fields input[type=checkbox]{accent-color:#02b3ec}
+@media(min-width:1000px) and (max-height:820px){.parking-metric strong{font-size:26px}.worker-panel p,dl>div{font-size:12px}.worker-panel button{padding-top:6px;padding-bottom:6px}.step-caption{font-size:11px}.parking-footer{font-size:11px}}
+
+
+.parking-header .brand img{display:block;width:58px;height:35px;object-fit:contain;flex:none}.parking-header .brand{gap:14px}.parking-board{border-top:3px solid #02b3ec}.parking-board,.parking-metric,.worker-panel,.position-details{border-radius:8px}.parking-header .header-section{border-left:1px solid #cfcfcf;padding-left:20px}
+@media(max-width:460px){.parking-header .brand img{width:47px;height:28px}.parking-header .brand{gap:9px}}
+
+/* Thai and English language control; no changes to parking identifiers. */
+.language-control{display:flex;align-items:center}.language-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%)}.language-control select{font:inherit;font-size:12px;padding:7px 8px;border:1px solid #b3b3b3;border-radius:7px;color:#1a1a1a;background:#f5f5f5;max-width:100px}.language-control select:focus-visible{outline:3px solid #02b3ec;outline-offset:2px}.header-actions{gap:8px}
+html[lang="th"]{font-family:"Sarabun","Segoe UI",Tahoma,sans-serif}html[lang="th"] .parking-positions::before{content:"แถว A"}html[lang="th"] .parking-positions::after{content:"แถว B"}html[lang="th"] .eyebrow{letter-spacing:.02em}html[lang="th"] .parking-metric>span{line-height:1.5}html[lang="th"] .worker-panel button{line-height:1.5}
+@media(max-width:780px){html[lang="th"] .parking-positions::before{content:""}html[lang="th"] .parking-positions::after{content:none}}
+
+#excel-writeback-message[hidden]{display:none}
+
+/* Reserve room for visible Excel warnings on compact desktop screens. */
+@media(min-width:1000px) and (max-height:820px){
+ .parking-main:has(#excel-writeback-message:not([hidden])){padding-top:6px;padding-bottom:6px}
+ .parking-main:has(#excel-writeback-message:not([hidden])) .page-heading{margin-bottom:6px}
+ .parking-main:has(#excel-writeback-message:not([hidden])) .parking-metric{padding-top:7px;padding-bottom:7px}
+ .parking-main:has(#excel-writeback-message:not([hidden])) .setup-notice{margin-top:6px;margin-bottom:6px;padding-top:5px;padding-bottom:5px}
+ .parking-main:has(#excel-writeback-message:not([hidden])) .parking-source-status{margin-top:6px;margin-bottom:6px}
+ .parking-main:has(#excel-writeback-message:not([hidden])) .parking-workspace{gap:8px}
+ .parking-main:has(#excel-writeback-message:not([hidden])) .board-heading{margin-bottom:6px}
+ .parking-main:has(#excel-writeback-message:not([hidden])) .parking-footer{padding-top:6px}
+}
+
+
+
+.position-model{font-size:12px;font-weight:600;background:#e4f6fc;color:#005c79;border-radius:5px;padding:4px 7px}
+.slot-model{font-size:10px;line-height:12px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#slot-overview-open{display:inline-block;border:0;line-height:inherit}
+#slot-overview-dialog{width:min(1000px,calc(100vw - 28px));max-height:88vh;overflow:auto}
+.slot-overview-controls{display:flex;align-items:end;gap:12px;flex-wrap:wrap}.slot-overview-controls label{display:grid;gap:6px;flex:1;min-width:180px;font-size:13px}.slot-overview-controls input{font:inherit;padding:10px;border:1px solid #aebdc9;border-radius:7px;min-width:0;width:100%}
+#slot-overview-rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.slot-overview-row{border:1px solid #c7d9e1;border-left:4px solid #68777f;border-radius:7px;padding:12px;background:#f8fcfe;min-width:0}.slot-overview-row[data-state="occupied"]{border-left-color:#008cb5}.slot-overview-row[data-state="reserved"]{border-left-color:#af7800}.slot-overview-row[data-state="available"]{border-left-color:#247352}.slot-overview-row p{font-size:12px;line-height:1.6;overflow-wrap:anywhere}.slot-overview-row button{font-size:12px;padding:6px 10px}
+@media(min-width:1000px){.parking-position{flex-direction:column;gap:0;padding:3px 1px}.parking-position strong{line-height:16px}}
+@media(max-width:600px){#slot-overview-rows{grid-template-columns:minmax(0,1fr)}.slot-model{max-width:70px}}
+#release-confirm[hidden]{display:none!important}

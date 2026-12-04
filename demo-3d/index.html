@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="th"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#02b3ec"><title>Finishing line Sequencing · Parking area</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/src/parking.css"><link rel="stylesheet" href="/src/finishing-dashboard.css">
+<style>
+#page-loader{display:none;position:fixed;inset:0;z-index:10000;place-content:center;justify-items:center;gap:0;background:#f0f3f7;font-family:Inter,"Segoe UI",Arial,sans-serif;color:#13213b;opacity:1;transition:opacity .18s ease,visibility .18s ease}
+html[data-boot-state] #page-loader{display:grid}
+html[data-boot-state="ready"] #page-loader{opacity:0;visibility:hidden;pointer-events:none}
+.page-loader-mark{position:relative;display:grid;place-items:center;width:56px;height:56px;border-radius:16px;background:#e7efff}
+.page-loader-ring{position:absolute;inset:-8px;border:2px solid #d9e4f5;border-top-color:#3779ff;border-radius:50%;animation:page-loader-turn 1.1s linear infinite}
+#page-loader svg{display:block;width:32px;height:32px;stroke:none;animation:page-loader-float 1.5s ease-in-out infinite}
+#page-loader strong{font-size:16px;font-weight:650;margin-top:28px}
+#loading-message{font-size:12px;line-height:1.6;color:#718099;text-align:center;max-width:270px;margin:8px 20px 0}
+#loading-retry{margin-top:16px;border:1px solid #cad9ef;border-radius:7px;background:#fff;color:#1854cd;padding:9px 16px;font:inherit;font-size:12px;cursor:pointer}
+#loading-retry:focus-visible{outline:3px solid #83b7ff;outline-offset:3px}
+html[data-boot-state="error"] .page-loader-ring,html[data-boot-state="error"] #page-loader svg{animation:none}
+@keyframes page-loader-turn{to{transform:rotate(360deg)}}
+@keyframes page-loader-float{50%{transform:translateY(-3px)}}
+@media(prefers-reduced-motion:reduce){#page-loader,.page-loader-ring,#page-loader svg{animation:none;transition:none}}
+</style>
+<script>
+(()=>{
+ const root=document.documentElement,started=performance.now();
+ try{const requested=new URLSearchParams(location.search).get('lang');const lang=requested==='th'||requested==='en'?requested:localStorage.getItem('trolley-parking-language-v1');root.lang=lang==='en'?'en':'th';}catch{}
+ root.dataset.bootState='loading';root.setAttribute('aria-busy','true');
+ const watchdog=setTimeout(()=>{
+  root.dataset.bootState='error';
+  document.getElementById('loading-message').textContent=root.lang==='th'?'ใช้เวลาโหลดนานกว่าปกติ กรุณาลองโหลดหน้าใหม่':'The dashboard is taking longer than expected. You can try reloading.';
+  document.getElementById('loading-retry').hidden=false;
+ },12000);
+ document.addEventListener('trolley:ready',()=>{
+  clearTimeout(watchdog);
+  const minimum=matchMedia('(prefers-reduced-motion: reduce)').matches?0:450;
+  setTimeout(()=>{
+   root.dataset.bootState='ready';root.removeAttribute('aria-busy');
+   document.getElementById('page-loader').setAttribute('aria-hidden','true');
+  },Math.max(0,minimum-(performance.now()-started)));
+ },{once:true});
+})();
+</script>
+</head>
+<body>
+
+<div id="page-loader" role="status" aria-live="polite" aria-label="Loading Finishing line Sequencing"><div class="page-loader-mark"><span class="page-loader-ring" aria-hidden="true"></span><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path fill="#3779ff" d="m16 1 14 8-14 8L2 9Z"/><path fill="#2363e9" d="m2 11 13 7v14L2 25Z"/><path fill="#1854cd" d="m17 18 13-7v14l-13 7Z"/></svg></div><strong>Finishing line Sequencing</strong><p id="loading-message">Loading parking overview…</p><button id="loading-retry" type="button" hidden onclick="location.reload()">Try again</button></div>
+
+<header class="parking-header">
+ <a class="brand" href="/" aria-label="Finishing line Sequencing home"><img src="/src/bendix-logo.svg" width="58" height="35" alt="Bendix">Finishing line Sequencing</a>
+ <span class="header-section">Shared parking</span>
+ <div class="header-actions"><label class="language-control"><span class="language-label">Language / ภาษา</span><select id="parking-language" aria-label="Language / ภาษา"><option value="th" selected>ไทย</option><option value="en">English</option></select></label><span class="phase-badge" id="parking-phase">Parking setup</span><button id="finishing-open" type="button">Find work for finishing</button><button id="reviews-open" type="button">Review records</button><button id="parking-help" type="button">Workflow &amp; next steps</button><button id="priority-settings-open" class="priority-settings-button" type="button">Priority parameters</button></div>
+</header>
+<main class="parking-main">
+ <section class="parking-totals" aria-label="Combined parking availability">
+  <div class="parking-metric"><span><i class="state-dot available" aria-hidden="true"></i>Available</span><strong id="parking-available">0</strong><small>Recorded free positions</small></div>
+  <div class="parking-metric"><span><i class="state-dot reserved" aria-hidden="true"></i>Reserved</span><strong id="parking-reserved">0</strong><small>Awaiting placement</small></div>
+  <div class="parking-metric"><span><i class="state-dot occupied" aria-hidden="true"></i>Occupied</span><strong id="parking-occupied">0</strong><small>Confirmed placements</small></div>
+  <div class="parking-metric"><span><i class="state-dot needs-check" aria-hidden="true"></i>Needs check</span><strong id="parking-needs-check">50</strong><small>Initial inventory unconfirmed</small></div>
+ </section>
+ <div class="dashboard-status"><button id="system-status-open" type="button">System status <strong id="dashboard-write-status">Checking?</strong></button><span id="dashboard-workflow-warning" role="status" hidden></span><span id="finishing-feed-status" role="status" aria-live="polite">Connecting Finishing Scheduling?</span></div>
+ <div class="parking-workspace">
+  <section class="parking-board" aria-labelledby="parking-map-title">
+   <div class="board-heading"><div><h2 id="parking-map-title">Parking area</h2><p>50 fixed positions · numbers descend from 25 to 1</p></div><button id="slot-overview-open" type="button" class="board-count">All slot details</button></div>
+   <div class="priority-legend" aria-label="Finishing priority colours"><span class="priority-source">Finishing Scheduling</span><span class="priority-key" data-rank="1"><b>1</b> First priority</span><span class="priority-key" data-rank="2"><b>2</b> Second priority</span><span class="priority-key" data-rank="3"><b>3</b> Third priority</span></div>
+   <div class="lane-headings"><h3>Lane A <span>25 positions</span></h3><h3>Lane B <span>25 positions</span></h3></div>
+   <div id="parking-positions" class="parking-positions" aria-label="Parking positions, two adjacent lanes"></div>
+   <div class="map-legend"><span class="legend-states"><span><i class="state-dot available" aria-hidden="true"></i>Available</span><span><i class="state-dot reserved" aria-hidden="true"></i>Reserved</span><span><i class="state-dot occupied" aria-hidden="true"></i>Occupied</span><span><i class="state-dot needs-check" aria-hidden="true"></i>Needs check</span></span><span>Positions 1 to 25</span></div>
+   <p id="collection-message" class="collection-message" role="status" hidden></p>
+   <div id="priority-jobs" class="priority-jobs" aria-label="Finishing Scheduling priorities"></div>
+  </section>
+  <aside class="parking-inspector" aria-label="Selected space and Finishing lines">
+   <section class="comec-area comec-oe collection-line" aria-label="COMEC OE">
+    <div class="collection-line-heading"><h2>COMEC OE</h2><span id="collection-oe-count" class="collection-count">0</span></div>
+    <div id="collection-oe-next" class="collection-next" aria-live="polite"></div>
+    <ol id="collection-oe-following" class="collection-following"></ol>
+    <div id="collection-oe-recorded" class="collection-recorded"></div>
+   </section>
+   <section class="position-details" aria-labelledby="position-id"><div class="detail-heading"><h2 id="position-id">A25</h2><span id="parking-model" class="position-model" hidden></span><span id="position-status" class="position-status">Needs check</span></div><p id="position-lane">Lane A · Position 25</p><div id="position-summary" role="status" aria-live="polite">No confirmed assignment. This position must be checked before it can be offered to a worker.</div><dl><div><dt>Work order</dt><dd id="parking-work-order">Not assigned</dd></div><div><dt>Material / model</dt><dd id="parking-material">Not assigned</dd></div><div><dt>Quantity</dt><dd id="parking-quantity">Not recorded</dd></div><div><dt>Placement time</dt><dd id="parking-placement-time">Not recorded</dd></div></dl><div class="inventory-actions"><button id="initial-check-open" type="button" disabled>Check this space</button><button id="parking-history-open" type="button" disabled>History</button></div>
+   <section id="collection-unassigned" class="collection-unassigned" hidden><h3 id="collection-unassigned-title">Line not assigned</h3><div id="collection-unassigned-jobs" class="collection-unassigned-jobs"></div></section>
+   </section>
+   <section class="comec-area comec-iam collection-line" aria-label="COMEC IAM">
+    <div class="collection-line-heading"><h2>COMEC IAM</h2><span id="collection-iam-count" class="collection-count">0</span></div>
+    <div id="collection-iam-next" class="collection-next" aria-live="polite"></div>
+    <ol id="collection-iam-following" class="collection-following"></ol>
+    <div id="collection-iam-recorded" class="collection-recorded"></div>
+   </section>
+  </aside>
+ </div>
+</main>
+<dialog id="system-status-dialog" aria-labelledby="system-status-title"><div class="help-heading"><h2 id="system-status-title">System status</h2><button id="system-status-close" type="button">Close</button></div>
+ <div class="page-heading"><div><p class="eyebrow">ONE AREA · TWO LANES</p><h1>Parking area</h1><p class="intro">Lane A and Lane B, side by side. Select a position to view its recorded work.</p></div><div class="source-note"><span class="source-lock" aria-hidden="true">Column M</span><span id="excel-writeback-note">Checking Excel write connection.</span></div></div>
+ <div class="setup-notice" role="status"><span class="notice-symbol" aria-hidden="true">i</span><span id="parking-notice">Reading saved parking records. Positions are not assumed empty; Excel scan import is not connected yet.</span></div>
+ <section class="parking-source-status" aria-label="Data source status"><div><span>Last source read</span><strong id="source-read">Not connected</strong></div><div><span>SQL Server</span><strong id="parking-database">Checking…</strong></div><div><span>Parking records</span><strong id="parking-records-status">Checking…</strong></div><div><span>Excel column M</span><strong id="excel-writeback-status">Checking…</strong></div><button id="excel-open" type="button">Excel records</button><button id="refresh-parking-status" type="button">Refresh status</button></section>
+ <p id="excel-writeback-message" class="setup-notice" role="status" aria-live="polite" hidden></p>
+<p id="collection-routing-status" class="excel-boundary"></p><div class="system-workflow-panels">   <section class="worker-panel" aria-labelledby="placement-heading"><div class="step-caption"><span>1</span>Station 1 · Placement</div><h2 id="placement-heading">Incoming work</h2><p id="incoming-state" role="status">Reading saved observations…</p><p id="incoming-counts">Counts unavailable</p><button id="incoming-open" type="button">View incoming records</button><button id="placement-confirm" type="button" disabled aria-describedby="placement-requirement">Reservations (0)</button><p class="action-requirement" id="placement-requirement">Review an incoming row, reserve a confirmed free space, then confirm after parking.</p></section>
+   <section class="worker-panel" aria-labelledby="release-heading"><div class="step-caption"><span>2</span>Station 2 · Release</div><h2 id="release-heading">Outgoing work</h2><p id="outgoing-state">Reading saved Paint rows…</p><dl><div><dt>Assigned position</dt><dd id="outgoing-match">No matched load</dd></div></dl><button id="outgoing-open" type="button">Outgoing records</button><button id="release-confirm" type="button" disabled aria-describedby="release-requirement">Confirm release</button><p class="action-requirement" id="release-requirement">A matching scan and active assignment are required before a position can be released.</p></section>
+</div></dialog>
+<dialog id="parking-help-dialog" aria-labelledby="parking-help-title"><div class="help-heading"><h2 id="parking-help-title">Workflow &amp; next steps</h2><button id="close-parking-help" type="button">Close</button></div><p>Workers keep using the existing Excel scanning process. This app will read saved records and keep parking assignments separately in Microsoft SQL Server.</p><ol class="workflow-steps"><li><strong>Station 1:</strong> a new completed row gets a confirmed-free space automatically. The program writes column M; the worker follows Excel.</li><li><strong>Parking area:</strong> show A1–A25 and B1–B25 together. Unknown starting inventory needs a check; a reservation does not prove placement.</li><li><strong>Station 2:</strong> a later unique whole-load PAINT IAM scan automatically frees the matching space. Exceptions stay held for review.</li></ol><h3>Remaining work</h3><ul><li>Check the real starting inventory before live start.</li><li>Verify original column M saving and refresh on the factory Excel screen.</li><li>Test one real whole-cart cycle and confirm the PAINT IAM scan means its space is empty.</li><li>Verify the mini-PC launcher, stable server address, overnight run and restart recovery.</li></ul><p class="help-boundary">The dashboard displays assigned spaces, Excel write status and availability inferred from PAINT IAM scans. It cannot verify physical arrival or emptiness. Automatic operation requires supervised live start and checked inventory.</p></dialog>
+<dialog id="slot-overview-dialog" aria-labelledby="slot-overview-title">
+ <div class="help-heading"><h2 id="slot-overview-title">All slot details</h2><button id="slot-overview-close" type="button">Close</button></div>
+ <div class="slot-overview-controls"><label>Search position, model, work order or material<input id="slot-overview-search" type="search" autocomplete="off"></label><button id="slot-overview-refresh" type="button">Refresh slot details</button></div>
+ <p id="slot-overview-status" role="status" aria-live="polite"></p><div id="slot-overview-rows"></div>
+ <p class="action-requirement">Assigned destinations do not prove physical arrival. Needs-check spaces are not confirmed empty. This overview does not change parking records.</p>
+</dialog>
+<dialog id="priority-settings-dialog" aria-labelledby="priority-settings-title">
+ <div class="help-heading"><h2 id="priority-settings-title">Priority parameters</h2><button id="priority-settings-close" type="button">Close</button></div>
+ <p id="priority-settings-description">Change the strategy, age weight, finish weight and finish-window days in the live editor. Save there, then close this window to refresh priorities.</p>
+ <a id="priority-settings-external" href="http://127.0.0.1:8000/modules/planning/live.php#priorityStrategy" target="_blank" rel="noopener">Open editor in a separate tab</a>
+ <iframe id="priority-settings-frame" title="Live priority parameter editor" aria-describedby="priority-settings-description" referrerpolicy="no-referrer"></iframe>
+</dialog>
+<dialog id="finishing-dialog" aria-labelledby="finishing-title">
+ <div class="help-heading"><h2 id="finishing-title">Find work for finishing</h2><button id="finishing-close" type="button">Close</button></div>
+ <p class="excel-boundary">Choose the model requested by production. Parked loads are listed oldest first. Check material, full description and work order before collecting; the same model does not mean the same finishing process.</p>
+ <div class="finishing-controls"><label>Model / SAP name<select id="finishing-model"></select></label><button id="finishing-refresh" type="button">Refresh parked loads</button></div>
+ <p id="finishing-status" role="status" aria-live="polite"></p><div id="finishing-loads"></div>
+ <p class="action-requirement">This list helps locate work. It does not approve the production sequence. A later exact whole-load PAINT IAM scan releases its matched parking space automatically.</p>
+</dialog>
+<dialog id="initial-check-dialog" aria-labelledby="initial-check-title">
+ <form id="initial-check-form">
+  <div class="help-heading"><h2 id="initial-check-title">Check space</h2><button id="check-close" type="button">Cancel</button></div>
+  <p>Check the actual parking space first. Save an empty space or record the load already parked there. This check does not change Excel.</p>
+  <fieldset id="check-fields" class="check-fields">
+   <label>Space is<select id="check-status"><option value="available">Empty — available</option><option value="occupied">Occupied — record existing load</option></select></label>
+   <fieldset id="check-load" class="check-load" hidden disabled><legend>Existing load</legend>
+    <label>Work order<input id="check-work-order" maxlength="40" required></label>
+    <label>Material code (optional)<input id="check-material" maxlength="40"></label>
+    <label class="check-wide">Description / model (optional)<input id="check-description" maxlength="200"></label>
+    <label>Quantity<input id="check-quantity" type="number" min="0.001" max="999999999999999.999" step="0.001" required></label>
+    <label>Unit<select id="check-unit"><option value="sets">Sets</option><option value="pcs">Pieces</option></select></label>
+   </fieldset>
+   <label>Checked by<input id="check-staff" minlength="2" maxlength="80" required autocomplete="name"></label>
+   <label>Check note<input id="check-reason" minlength="5" maxlength="1000" required placeholder="What did you physically check?"></label>
+   <label class="physical-check"><input id="check-physical" type="checkbox" required>I checked this space and these details match what is there.</label>
+  </fieldset>
+  <p id="check-message" role="status" aria-live="polite"></p>
+  <div class="check-actions"><button id="check-save" type="submit">Save initial check</button></div>
+ </form>
+</dialog>
+<dialog id="parking-history-dialog" aria-labelledby="parking-history-title">
+ <div class="help-heading"><h2 id="parking-history-title">Check history</h2><button id="parking-history-close" type="button">Close</button></div>
+ <p>Staff names are entered by the worker. The service account and time are recorded separately in SQL Server.</p>
+ <p id="parking-history-message" role="status"></p><ol id="parking-history-items"></ol><button id="parking-history-more" type="button" hidden>Load older records</button>
+</dialog>
+
+<dialog id="excel-records-dialog" aria-labelledby="excel-records-title">
+ <div class="help-heading"><h2 id="excel-records-title">Saved Excel scan records</h2><button id="excel-close" type="button">Close</button></div>
+ <p class="excel-boundary">Saved source records are read-only here. One completed Moulding row represents one whole cart load. The program writes its assigned space into original Excel column M.</p>
+ <div class="excel-controls"><label>Workbook / sheet<select id="excel-source"></select></label><label>Search the latest 100 valid rows<input id="excel-search" type="search" placeholder="Work order, material or model"></label><button id="excel-reload" type="button">Reload saved rows</button></div>
+ <p id="excel-message" role="status" aria-live="polite">Connecting saved Excel sources…</p><p id="excel-read-info"></p>
+ <div id="excel-record-list"></div>
+</dialog>
+
+<dialog id="incoming-dialog" aria-labelledby="incoming-title">
+ <div class="help-heading"><h2 id="incoming-title">Station 1 · Incoming records</h2><button id="incoming-close" type="button">Close</button></div>
+ <p class="excel-boundary">New completed rows receive an automatic space instruction after supervised live start. Workers follow the saved column M position; this screen does not confirm physical arrival.</p>
+ <p id="incoming-message" role="status" aria-live="polite"></p><p id="incoming-read-info"></p>
+ <button id="incoming-reload" type="button">Refresh incoming records</button><div id="incoming-list"></div><button id="incoming-more" type="button" hidden>Load older records</button>
+</dialog>
+
+<dialog id="placement-dialog" aria-labelledby="placement-title">
+ <form id="placement-form">
+  <div class="help-heading"><h2 id="placement-title">Review incoming load</h2><button id="placement-close" type="button">Close</button></div>
+  <p id="placement-record" class="excel-boundary"></p><p id="placement-advice" class="model-advice" role="status"></p>
+  <fieldset id="placement-fields" class="check-fields">
+   <label id="placement-position-label">Suggested / choose a confirmed free space<select id="placement-position" required></select></label>
+   <label id="placement-quantity-label">Actual quantity on this cart<input id="placement-quantity" type="number" min="0.001" step="0.001" required></label>
+   <label>Worker name<input id="placement-staff" minlength="2" maxlength="80" autocomplete="name" required></label>
+   <label>Reason / check note<input id="placement-reason" minlength="5" maxlength="1000" required></label>
+   <label class="physical-check"><input id="placement-checked" type="checkbox" required><span id="placement-check-label">I verified the work order and actual quantity on this cart.</span></label>
+  </fieldset>
+  <p id="placement-message" role="status" aria-live="polite"></p><div class="placement-actions"><button id="placement-refresh" type="button">Refresh availability</button><button id="placement-save" type="submit">Reserve selected space</button></div>
+ </form>
+</dialog>
+<dialog id="reservations-dialog" aria-labelledby="reservations-title">
+ <div class="help-heading"><h2 id="reservations-title">Reserved spaces · awaiting placement</h2><button id="reservations-close" type="button">Close</button></div>
+ <p>Automatic assignments hold their space while Excel is pending, saved or under review. No placement click is required. Manual actions below apply only to legacy reservations.</p>
+ <p id="reservations-message" role="status" aria-live="polite"></p><div id="reservations-list"></div><button id="reservations-refresh" type="button">Refresh reservations</button>
+</dialog>
+
+<noscript><p class="noscript-message">Enable JavaScript to view and select the 50 parking positions. No parking availability has been confirmed.</p></noscript>
+<dialog id="outgoing-dialog" aria-labelledby="outgoing-title">
+ <div class="help-heading"><h2 id="outgoing-title">Station 2 · Outgoing work</h2><button id="outgoing-close" type="button">Close</button></div>
+ <p id="outgoing-message" role="status"></p><p id="outgoing-read-info" class="action-requirement"></p>
+ <button id="outgoing-reload" type="button">Refresh outgoing records</button>
+ <div id="outgoing-list" class="incoming-list"></div><button id="outgoing-more" type="button" hidden>Older outgoing records</button>
+</dialog>
+<dialog id="release-dialog" aria-labelledby="release-title">
+ <form id="release-form"><div class="help-heading"><h2 id="release-title">Confirm departure</h2><button id="release-close" type="button">Close</button></div>
+ <p id="release-record"></p><p id="release-message" role="status"></p>
+ <fieldset id="release-fields" class="check-fields">
+  <fieldset id="release-position-choice" hidden><legend>Which position did this work come from?</legend><p>Choose the actual source position. No position is selected automatically.</p><div id="release-position-options"></div></fieldset>
+  <label>Staff name<input id="release-staff" required minlength="2" maxlength="80" autocomplete="name"></label>
+  <label>Reason / physical check<textarea id="release-reason" required minlength="5" maxlength="1000"></textarea></label>
+  <label class="physical-check"><input id="release-checked" type="checkbox" required><span id="release-check-label"></span></label>
+ </fieldset><button id="release-save" type="submit">Confirm departure and free space</button></form>
+</dialog>
+
+<dialog id="reviews-dialog" aria-labelledby="reviews-title">
+ <div class="help-heading"><h2 id="reviews-title">Review saved records</h2><button id="reviews-close" type="button">Close</button></div>
+ <p>Inspect flagged rows and record a review decision. Decisions do not approve parking actions or clear source warnings.</p>
+ <div class="review-controls"><label>Scan point<select id="reviews-source"><option value="station1">Station 1 · Scan Mould</option><option value="paint">Station 2 · PAINT IAM</option></select></label><label>Records to show<select id="reviews-scope"><option value="live">Live work since start</option><option value="history">Earlier history</option><option value="all">All saved observations</option></select></label><button id="reviews-refresh" type="button">Refresh records</button><button id="live-start-open" type="button">Start supervised tracking</button></div>
+ <p id="reviews-message" role="status"></p><div id="reviews-list"></div><button id="reviews-more" type="button" hidden>Older records</button>
+</dialog>
+<dialog id="review-detail-dialog" aria-labelledby="review-detail-title">
+ <div class="help-heading"><h2 id="review-detail-title">Saved record review</h2><button id="review-detail-close" type="button">Close</button></div>
+ <p id="review-record-summary"></p><p id="review-record-warning" class="review-warning"></p>
+ <h3>Parking references</h3><div id="review-assignments"></div>
+ <h3>Saved observation history</h3><p id="review-history-boundary" class="review-muted"></p><ol id="review-history"></ol><button id="review-history-more" type="button" hidden>Earlier observations</button>
+ <h3>Reviewer decisions</h3><p id="review-notes-boundary" class="review-muted"></p><ol id="review-notes"></ol>
+ <form id="review-form"><fieldset id="review-fields" class="check-fields">
+  <label>Decision<select id="review-decision"><option value="investigate">Needs investigation</option><option value="escalate">Ask supervisor</option><option value="checked">Checked · existing restrictions remain</option></select></label>
+  <label>Reviewer name<input id="review-staff" required minlength="2" maxlength="80" autocomplete="name"></label>
+  <label>Finding / reason<textarea id="review-reason" required minlength="5" maxlength="1000" rows="3"></textarea></label>
+ </fieldset><p id="review-save-message" role="status"></p><button id="review-save" type="submit">Save review decision</button></form>
+</dialog>
+
+<dialog id="live-start-dialog" aria-labelledby="live-start-title">
+ <div class="help-heading"><h2 id="live-start-title">Start supervised tracking</h2><button id="live-start-close" type="button">Close</button></div>
+ <p class="help-boundary">Earlier scans remain in history. Parking spaces are not reset.</p>
+ <p>Save, sync and close both Excel workbooks for the start. Resume station work after the confirmed receipt.</p>
+ <div class="live-start-toolbar"><button id="live-start-refresh" type="button">Read both sources</button><button id="live-start-history-load" type="button">View recorded starts</button></div>
+ <div id="live-start-sources" class="live-start-sources"></div>
+ <p id="live-start-inventory-summary"></p><p id="live-start-writer"></p><ul id="live-start-blockers" class="live-start-blockers" aria-label="Start blockers"></ul>
+ <form id="live-start-form"><fieldset id="live-start-fields" class="check-fields" disabled>
+  <label>Supervisor name<input id="live-start-staff" required minlength="2" maxlength="80" autocomplete="name"></label>
+  <label>Reason for this start<textarea id="live-start-reason" required minlength="5" maxlength="1000" rows="2"></textarea></label>
+  <label class="start-ack"><input id="live-start-historical" type="checkbox" required><span>Keep existing scans as history; only later eligible new work enters the live queue.</span></label>
+  <label class="start-ack"><input id="live-start-whole-load" type="checkbox" required><span>One completed Moulding row is one complete cart load.</span></label>
+  <label class="start-ack"><input id="live-start-sources-ack" type="checkbox" required><span>These are the current authoritative Moulding and PAINT IAM files.</span></label>
+  <label class="start-ack"><input id="live-start-inventory" type="checkbox" required><span>Existing parked carts need physical checks. Unchecked spaces remain unavailable.</span></label>
+ </fieldset><button id="live-start-review" type="submit" disabled>Review final confirmation</button></form>
+ <div id="live-start-confirmation" class="help-boundary" hidden><p>Confirm this supervised start using the two reviewed saved snapshots. Existing parking assignments and Excel cells will stay unchanged.</p><div class="live-start-toolbar"><button id="live-start-back" type="button">Back to edit</button><button id="live-start-confirm" type="button">Confirm live start</button></div></div>
+ <p id="live-start-message" role="status" aria-live="polite"></p><div id="live-start-receipt"></div><ol id="live-start-history"></ol>
+</dialog>
+
+<script type="module" src="/src/parking.js"></script>
+<script type="module" src="/src/reviews-ui.js"></script>
+<script type="module" src="/src/live-start-ui.js"></script>
+<script type="module" src="/src/releases-ui.js"></script>
+
+</body></html>

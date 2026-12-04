@@ -1,0 +1,120 @@
+diff --git a/docs/advisor-setup-manual.md b/docs/advisor-setup-manual.md
+index df8b0bf..69c1fb0 100644
+--- a/docs/advisor-setup-manual.md
++++ b/docs/advisor-setup-manual.md
+@@ -144,6 +144,8 @@ foreach ($file in $requiredFiles) {
+ 
+ Names and mapped sheet headers must match. Moulding uses `Scan Mould`; Grinding uses `Database WO`, `COMEC IAM` and `COMEC OE`; Packing uses `2026`. Future year/name/header changes require a reviewed mapping update in `tools/excel_preview.py`, not a silent rename or guessed match.
+ 
++On an already configured original workstation using `start-local.ps1`, an ignored `runtime/excel-source.json` can explicitly select the current synced library: `{"sourceDir":"D:\\CompanyData\\FactoryExcel"}`. Use an absolute local folder. This avoids continuing to watch an older duplicate OneDrive folder after a reconnect. No source workbook is modified. On Windows the reader supports Office/OneDrive delete-sharing through a read-only handle; its existing source-change and private-snapshot checks still apply.
++
+ Make the first read-only snapshot, then import it into the **new review database**:
+ 
+ ```powershell
+diff --git a/tools/excel_preview.py b/tools/excel_preview.py
+index aa3cd6b..8cdbcce 100644
+--- a/tools/excel_preview.py
++++ b/tools/excel_preview.py
+@@ -348,6 +348,38 @@ def parse_copies(root):
+                 'issues': dict(Counter(code for j in ordered for code in j['issues']))}}
+ 
+ 
++def copy_read_only_source(source, target):
++    try:
++        return shutil.copyfile(source, target)
++    except PermissionError:
++        if os.name != 'nt':
++            raise
++    # Office/OneDrive may hold DELETE access while sharing reads. The CRT
++    # reader omits FILE_SHARE_DELETE; use a read-only native handle instead.
++    import ctypes
++    import msvcrt
++    from ctypes import wintypes
++    kernel=ctypes.WinDLL('kernel32',use_last_error=True)
++    kernel.CreateFileW.argtypes=[wintypes.LPCWSTR,wintypes.DWORD,wintypes.DWORD,wintypes.LPVOID,wintypes.DWORD,wintypes.DWORD,wintypes.HANDLE]
++    kernel.CreateFileW.restype=wintypes.HANDLE
++    kernel.CloseHandle.argtypes=[wintypes.HANDLE]
++    handle=kernel.CreateFileW(str(source),0x80000000,7,None,3,0x80,None)
++    if handle==ctypes.c_void_p(-1).value:
++        raise ctypes.WinError(ctypes.get_last_error())
++    try:
++        descriptor=msvcrt.open_osfhandle(handle,os.O_RDONLY|os.O_BINARY)
++    except BaseException:
++        kernel.CloseHandle(handle)
++        raise
++    try:
++        stream=os.fdopen(descriptor,'rb')
++    except BaseException:
++        os.close(descriptor)
++        raise
++    with stream,open(target,'wb') as destination:
++        shutil.copyfileobj(stream,destination,1024*1024)
++
++
+ def build_preview(source_dir):
+     source_dir = Path(source_dir)
+     captured_at = datetime.now(BANGKOK).isoformat(timespec='seconds')
+@@ -359,7 +391,7 @@ def build_preview(source_dir):
+             source = source_dir / name
+             stat = source.stat()
+             before[name] = (stat.st_size, stat.st_mtime_ns)
+-            shutil.copyfile(source, snapshot / name)
++            copy_read_only_source(source, snapshot / name)
+             after = source.stat()
+             if (after.st_size, after.st_mtime_ns) != before[name]:
+                 raise RuntimeError('A source file changed while copying. Wait for OneDrive and run again; previous preview retained.')
+diff --git a/tools/start-local.ps1 b/tools/start-local.ps1
+index 771b75f..b9573cd 100644
+--- a/tools/start-local.ps1
++++ b/tools/start-local.ps1
+@@ -5,6 +5,12 @@ $runtime = Join-Path $project 'runtime'
+ $php = 'C:\Finishing Scheduling\.tools\php\php.exe'
+ $python = Join-Path $env:USERPROFILE '.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe'
+ $source = Join-Path $env:USERPROFILE 'FMP GROUP AUSTRALIA PTY LIMITED\Production - Documents (1)'
++$sourceSetting=Join-Path $runtime 'excel-source.json'
++if(Test-Path -LiteralPath $sourceSetting){
++    $configured=Get-Content -LiteralPath $sourceSetting -Raw | ConvertFrom-Json
++    if(@($configured.PSObject.Properties.Name).Count -ne 1 -or !$configured.PSObject.Properties['sourceDir'] -or $configured.sourceDir -isnot [string] -or ![IO.Path]::IsPathRooted($configured.sourceDir)){throw 'runtime/excel-source.json must contain only an absolute sourceDir'}
++    $source=[IO.Path]::GetFullPath($configured.sourceDir)
++}
+ # This launcher is limited to the explicitly approved local SQL Express development database.
+ $env:FMPT_DB_DRIVER = 'sqlsrv'
+ $env:FMPT_DB_HOST = '.\SQLEXPRESS'
+diff --git a/tools/tests/test_excel_preview.py b/tools/tests/test_excel_preview.py
+index 499e89c..ee50657 100644
+--- a/tools/tests/test_excel_preview.py
++++ b/tools/tests/test_excel_preview.py
+@@ -3,6 +3,7 @@ import tempfile
+ import unittest
+ from unittest.mock import patch
+ import zipfile
++import os
+ from pathlib import Path
+ from xml.sax.saxutils import escape
+ 
+@@ -26,6 +27,25 @@ def workbook(path, sheets):
+ 
+ 
+ class PreviewTests(unittest.TestCase):
++    @unittest.skipUnless(os.name=='nt','Windows Office sharing behavior')
++    def test_read_only_snapshot_supports_office_delete_sharing_without_changing_source(self):
++        import ctypes
++        from ctypes import wintypes
++        kernel=ctypes.WinDLL('kernel32',use_last_error=True)
++        kernel.CreateFileW.argtypes=[wintypes.LPCWSTR,wintypes.DWORD,wintypes.DWORD,wintypes.LPVOID,wintypes.DWORD,wintypes.DWORD,wintypes.HANDLE]
++        kernel.CreateFileW.restype=wintypes.HANDLE
++        kernel.CloseHandle.argtypes=[wintypes.HANDLE]
++        source=self.root/preview.GRIND_FILE;before=source.read_bytes()
++        # Office/OneDrive can hold DELETE access while still sharing reads.
++        handle=kernel.CreateFileW(str(source),0x80000000|0x10000,7,None,3,0x80,None)
++        self.assertNotEqual(handle,ctypes.c_void_p(-1).value)
++        try:
++            with self.assertRaises(PermissionError):source.read_bytes()
++            result=preview.build_preview(self.root)
++            self.assertTrue(result['jobs'])
++        finally:kernel.CloseHandle(handle)
++        self.assertEqual(source.read_bytes(),before)
++
+     def setUp(self):
+         self.temp = tempfile.TemporaryDirectory()
+         self.root = Path(self.temp.name)

@@ -1,0 +1,32 @@
+.venv/
+**/node_modules/
+demo-3d/dist/
+**/__pycache__/
+*.py[cod]
+*.log
+*.jsonl
+*.mp4
+*.avi
+*.bak
+*.sqlite
+*.sqlite3
+*.db
+.env
+.env.*
+.worktrees/
+.superpowers/
+backups/
+tmp/
+detected_trolley.png
+image.png
+
+# Private local output, including configuration and generated handovers.
+output/
+
+# Private company workbooks and exported scan data.
+*.xlsx
+*.xlsm
+*.xlsb
+*.xls
+*.csv
+*.tsv
