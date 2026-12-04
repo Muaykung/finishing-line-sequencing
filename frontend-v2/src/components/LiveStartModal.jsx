@@ -33,14 +33,21 @@ export default function LiveStartModal({ open, onClose, onStarted, lang, t }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (isManual = false) => {
     setLoading(true);
     setError('');
+    const started = performance.now();
     try {
       const [prev, hist] = await Promise.all([
         fetchLiveStartPreview(),
         fetchLiveStartHistory().catch(() => ({ items: [] })),
       ]);
+      if (isManual) {
+        const elapsed = performance.now() - started;
+        if (elapsed < 350) {
+          await new Promise((r) => setTimeout(r, 350 - elapsed));
+        }
+      }
       setPreview(prev);
       setHistory(hist.items || []);
     } catch (err) {
@@ -124,10 +131,26 @@ export default function LiveStartModal({ open, onClose, onStarted, lang, t }) {
             <p className="text-xs sm:text-sm text-slate-600">{t.liveStartIntro}</p>
             <button
               type="button"
-              onClick={loadData}
-              className="shrink-0 min-h-[38px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 hover:bg-slate-50"
+              disabled={loading}
+              onClick={() => loadData(true)}
+              className="inline-flex shrink-0 min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 hover:bg-slate-50 active:scale-95 disabled:opacity-60 transition-all"
             >
-              {t.liveStartReload}
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className={loading ? 'animate-spin' : ''}
+                aria-hidden="true"
+              >
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <path d="M21 3v6h-6" />
+              </svg>
+              <span>{loading ? t.refreshing : t.liveStartReload}</span>
             </button>
           </div>
 

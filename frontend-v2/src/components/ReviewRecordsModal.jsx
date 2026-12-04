@@ -12,6 +12,7 @@ export default function ReviewRecordsModal({ open, onClose, onOpenLiveStart, lan
   const [scope, setScope] = useState('live');
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [refreshedAt, setRefreshedAt] = useState('');
   const [error, setError] = useState('');
 
   const [selectedId, setSelectedId] = useState(null);
@@ -33,12 +34,20 @@ export default function ReviewRecordsModal({ open, onClose, onOpenLiveStart, lan
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
 
-  const loadList = useCallback(async () => {
+  const loadList = useCallback(async (isManual = false) => {
     setLoading(true);
     setError('');
+    const started = performance.now();
     try {
       const data = await fetchReviews(source, scope);
+      if (isManual) {
+        const elapsed = performance.now() - started;
+        if (elapsed < 350) {
+          await new Promise((r) => setTimeout(r, 350 - elapsed));
+        }
+      }
       setItems(data.items || []);
+      setRefreshedAt(new Date().toISOString());
     } catch (err) {
       setError(err.message);
     } finally {
@@ -148,11 +157,33 @@ export default function ReviewRecordsModal({ open, onClose, onOpenLiveStart, lan
             </select>
             <button
               type="button"
-              onClick={loadList}
-              className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100"
+              disabled={loading}
+              onClick={() => loadList(true)}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 active:scale-95 disabled:opacity-60 transition-all"
             >
-              {t.refresh}
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className={loading ? 'animate-spin' : ''}
+                aria-hidden="true"
+              >
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <path d="M21 3v6h-6" />
+              </svg>
+              <span>{loading ? t.refreshing : t.refresh}</span>
             </button>
+            {refreshedAt && !loading && (
+              <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 border border-emerald-200 px-2 py-1 text-xs font-semibold text-emerald-800 tabular-nums">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+                {formatBangkokTime(refreshedAt, lang)}
+              </span>
+            )}
           </div>
 
           <button
