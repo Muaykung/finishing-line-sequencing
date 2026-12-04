@@ -60,6 +60,16 @@ export function fetchOutgoingReleases() {
   return requestJson('/api/releases');
 }
 
+export function fetchExcelSources() {
+  return requestJson('/api/excel/sources');
+}
+
+export function fetchExcelRecords(source, sheet) {
+  return requestJson(
+    `/api/excel/records?source=${encodeURIComponent(source)}&sheet=${encodeURIComponent(sheet)}`
+  );
+}
+
 export function fetchReviews(source = 'station1', scope = 'live') {
   return requestJson(
     `/api/reviews?source=${encodeURIComponent(source)}&scope=${encodeURIComponent(scope)}`

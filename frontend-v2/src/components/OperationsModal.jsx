@@ -1,6 +1,15 @@
-import React, { useEffect, useState } from 'react';
-import { fetchIncomingScans, fetchOutgoingReleases } from '../api/trolleyApi';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  fetchExcelRecords,
+  fetchIncomingScans,
+  fetchOutgoingReleases,
+} from '../api/trolleyApi';
 import { formatBangkokTime } from '../i18n';
+
+const EXCEL_FILES = [
+  { id: 'station1', sheet: 'Scan Mould', label: '02.Scan_WO_Moulding (Scan Mould)' },
+  { id: 'paint', sheet: 'PAINT IAM', label: '04.Scan_WO_PAINT (PAINT IAM)' },
+];
 
 export default function OperationsModal({ open, onClose, writeback, lang, t }) {
   const [activeTab, setActiveTab] = useState('incoming');
@@ -8,6 +17,12 @@ export default function OperationsModal({ open, onClose, writeback, lang, t }) {
   const [outgoing, setOutgoing] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  const [excelKey, setExcelKey] = useState('station1');
+  const [excelData, setExcelData] = useState(null);
+  const [excelLoading, setExcelLoading] = useState(false);
+  const [excelError, setExcelError] = useState('');
+  const [excelQuery, setExcelQuery] = useState('');
 
   useEffect(() => {
     if (!open) return;
@@ -40,6 +55,39 @@ export default function OperationsModal({ open, onClose, writeback, lang, t }) {
     };
   }, [open]);
 
+  const loadExcelFile = useCallback(async (fileId) => {
+    const target = EXCEL_FILES.find((f) => f.id === fileId) || EXCEL_FILES[0];
+    setExcelLoading(true);
+    setExcelError('');
+    try {
+      const data = await fetchExcelRecords(target.id, target.sheet);
+      setExcelData(data);
+    } catch (err) {
+      setExcelError(err.message);
+      setExcelData(null);
+    } finally {
+      setExcelLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!open || activeTab !== 'excel') return;
+    loadExcelFile(excelKey);
+  }, [open, activeTab, excelKey, loadExcelFile]);
+
+  const filteredExcelRows = useMemo(() => {
+    const rows = excelData?.records || [];
+    const q = excelQuery.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter(
+      (r) =>
+        String(r.row).includes(q) ||
+        (r.workOrder && r.workOrder.toLowerCase().includes(q)) ||
+        (r.materialCode && r.materialCode.toLowerCase().includes(q)) ||
+        (r.description && r.description.toLowerCase().includes(q))
+    );
+  }, [excelData, excelQuery]);
+
   if (!open) return null;
 
   const list = activeTab === 'incoming' ? incoming : outgoing;
@@ -54,7 +102,7 @@ export default function OperationsModal({ open, onClose, writeback, lang, t }) {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-pop flex max-h-[86vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+      <div className="modal-pop flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b-[3px] border-[#00c2ff] bg-gradient-to-r from-[#061325] via-[#0b2240] to-[#0b3558] px-6 py-4 text-white">
           <h2 id="ops-modal-title" className="text-base sm:text-lg font-bold tracking-tight">
             {t.opsModalTitle}
@@ -136,9 +184,121 @@ export default function OperationsModal({ open, onClose, writeback, lang, t }) {
             >
               {t.tabOutgoing} ({outgoing.length})
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'excel'}
+              onClick={() => setActiveTab('excel')}
+              className={[
+                'min-h-[40px] rounded-lg px-3.5 text-sm font-semibold transition-colors',
+                activeTab === 'excel'
+                  ? 'bg-[#0078a8] text-white'
+                  : 'bg-sky-50 text-sky-900 border border-sky-200 hover:bg-sky-100',
+              ].join(' ')}
+            >
+              {t.tabExcelViewer}
+            </button>
           </div>
 
-          {loading ? (
+          {activeTab === 'excel' ? (
+            <div className="space-y-3.5">
+              <p className="rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs font-medium text-sky-950">
+                {t.excelViewerReadOnly}
+              </p>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap gap-2">
+                  {EXCEL_FILES.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setExcelKey(f.id)}
+                      aria-pressed={excelKey === f.id}
+                      className={[
+                        'min-h-[38px] rounded-lg border px-3 text-xs font-bold transition-colors',
+                        excelKey === f.id
+                          ? 'bg-slate-900 text-white border-slate-900'
+                          : 'bg-white text-slate-700 border-slate-300 hover:border-slate-500',
+                      ].join(' ')}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <input
+                    type="search"
+                    value={excelQuery}
+                    onChange={(e) => setExcelQuery(e.target.value)}
+                    placeholder={t.excelViewerSearch}
+                    aria-label={t.excelViewerSearch}
+                    className="min-h-[38px] w-56 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => loadExcelFile(excelKey)}
+                    className="min-h-[38px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                  >
+                    {t.refresh}
+                  </button>
+                </div>
+              </div>
+
+              {excelData && (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 tabular-nums">
+                  <span>
+                    {excelData.filename} ({excelData.sheet}) · {t.excelTotalRows}:{' '}
+                    <strong className="text-slate-900">{excelData.totalValidRows}</strong>
+                  </span>
+                  <span>
+                    {t.updatedAt}: {formatBangkokTime(excelData.fileModifiedAt, lang)}
+                  </span>
+                </div>
+              )}
+
+              {excelLoading ? (
+                <p className="text-sm text-slate-600">{t.refreshing}</p>
+              ) : excelError ? (
+                <p className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-800">
+                  {excelError}
+                </p>
+              ) : (
+                <div className="overflow-auto rounded-xl border border-slate-200 max-h-80">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead className="sticky top-0 bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+                      <tr>
+                        <th className="px-3 py-2">{t.mRow}</th>
+                        <th className="px-3 py-2">{t.workOrder}</th>
+                        <th className="px-3 py-2">{t.materialCode}</th>
+                        <th className="px-3 py-2">{t.modelDesc}</th>
+                        <th className="px-3 py-2 text-right">{t.quantity}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredExcelRows.map((r) => (
+                        <tr key={`${r.row}-${r.workOrder}`} className="hover:bg-sky-50/50">
+                          <td className="px-3 py-2 font-bold text-slate-600 tabular-nums">
+                            {r.row}
+                          </td>
+                          <td className="px-3 py-2 font-bold text-slate-900 tabular-nums">
+                            {r.workOrder}
+                          </td>
+                          <td className="px-3 py-2 text-slate-700 tabular-nums">
+                            {r.materialCode}
+                          </td>
+                          <td className="px-3 py-2 text-slate-800">{r.description}</td>
+                          <td className="px-3 py-2 text-right font-semibold text-slate-900 tabular-nums">
+                            {r.quantity} {r.unit}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          ) : loading ? (
             <p className="text-sm text-slate-600">{t.refreshing}</p>
           ) : error ? (
             <p className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-800">
