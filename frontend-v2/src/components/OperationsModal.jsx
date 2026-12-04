@@ -23,6 +23,22 @@ export default function OperationsModal({ open, onClose, writeback, lang, t }) {
   const [excelLoading, setExcelLoading] = useState(false);
   const [excelError, setExcelError] = useState('');
   const [excelQuery, setExcelQuery] = useState('');
+  const [excelNotice, setExcelNotice] = useState('');
+
+  const handleOpenInExcel = async () => {
+    setExcelNotice('');
+    setExcelError('');
+    try {
+      const resp = await fetch(`/local-open-excel?source=${encodeURIComponent(excelKey)}`, {
+        method: 'POST',
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data?.error || 'Could not open Excel');
+      setExcelNotice(`${t.openedInExcelMsg} (${data.filename})`);
+    } catch (err) {
+      setExcelError(err.message);
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -258,8 +274,24 @@ export default function OperationsModal({ open, onClose, writeback, lang, t }) {
                     </svg>
                     <span>{t.refresh}</span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={handleOpenInExcel}
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-xs font-bold text-white hover:bg-emerald-800 active:scale-95 transition-all"
+                  >
+                    <span>{t.openInExcelBtn}</span>
+                  </button>
                 </div>
               </div>
+
+              {excelNotice && (
+                <p
+                  role="status"
+                  className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900"
+                >
+                  {excelNotice}
+                </p>
+              )}
 
               {excelData && (
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 tabular-nums">
