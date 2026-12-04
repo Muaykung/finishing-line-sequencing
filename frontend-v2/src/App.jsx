@@ -224,15 +224,6 @@ export default function App() {
               <span>{refreshing ? t.refreshing : t.refresh}</span>
             </button>
 
-            <a
-              href="http://127.0.0.1:4180/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-[40px] items-center rounded-lg border border-white/15 bg-slate-950/35 px-3 text-xs sm:text-sm font-semibold text-sky-100 hover:bg-slate-950/55 hover:text-white active:scale-95 transition-all"
-            >
-              {t.classicUiLink}
-            </a>
-
             <div className="inline-flex rounded-lg border border-white/20 bg-slate-950/45 p-0.5">
               <button
                 type="button"
