@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -97,38 +96,6 @@ function localExcelFilesPlugin() {
           );
           res.setHeader('Content-Length', String(data.length));
           res.end(data);
-        } catch (err) {
-          res.statusCode = 500;
-          res.setHeader('Content-Type', 'application/json; charset=utf-8');
-          res.end(JSON.stringify({ error: err.message }));
-        }
-      });
-
-      server.middlewares.use('/local-open-excel-desktop', (req, res) => {
-        if (req.method !== 'POST') {
-          res.statusCode = 405;
-          res.end(JSON.stringify({ error: 'Method not allowed' }));
-          return;
-        }
-        try {
-          const url = new URL(req.url, 'http://127.0.0.1:4190');
-          const key = url.searchParams.get('key');
-          const files = readConfiguredExcelFiles();
-          const match = files.find((f) => f.key === key);
-          if (!match || !match.available) {
-            res.statusCode = 404;
-            res.setHeader('Content-Type', 'application/json; charset=utf-8');
-            res.end(JSON.stringify({ error: 'Excel file not available' }));
-            return;
-          }
-          // Delegate to interactive Windows Explorer shell so Excel opens visibly on desktop
-          const child = spawn('explorer.exe', [match.path], {
-            detached: true,
-            stdio: 'ignore',
-          });
-          child.unref();
-          res.setHeader('Content-Type', 'application/json; charset=utf-8');
-          res.end(JSON.stringify({ ok: true, filename: match.filename }));
         } catch (err) {
           res.statusCode = 500;
           res.setHeader('Content-Type', 'application/json; charset=utf-8');
