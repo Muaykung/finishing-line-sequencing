@@ -127,12 +127,12 @@ export default function App() {
   }, [writeback, t]);
 
   return (
-    <div className="min-h-screen bg-[#f1f4f8] text-slate-900 flex flex-col">
-      {/* Bendix Navy Command Header with Bright Cyan Accent */}
-      <header className="sticky top-0 z-30 border-b-[3px] border-[#00c2ff] bg-gradient-to-r from-[#081a33] via-[#0d2b4e] to-[#0b395c] text-white shadow-sm">
+    <div className="min-h-screen bg-[#eef2f6] text-slate-900 flex flex-col">
+      {/* Obsidian-Navy Metallic Command Header with Specular Cyan Accent */}
+      <header className="sticky top-0 z-30 bg-gradient-to-r from-[#061325] via-[#0b2240] to-[#0b3558] text-white shadow-md">
         <div className="mx-auto flex max-w-[1480px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3.5">
-            <div className="rounded-lg bg-white px-2 py-1">
+            <div className="rounded-xl bg-white px-2.5 py-1.5 shadow-sm ring-1 ring-white/40">
               <img
                 src={bendixLogo}
                 width="58"
@@ -145,14 +145,14 @@ export default function App() {
               <h1 className="text-base sm:text-lg font-bold leading-tight text-white tracking-tight">
                 {t.appTitle}
               </h1>
-              <p className="text-xs text-slate-300">{t.appSubtitle}</p>
+              <p className="text-xs font-medium text-sky-200/90">{t.appSubtitle}</p>
             </div>
           </div>
 
           <nav aria-label="Primary actions" className="flex flex-wrap items-center gap-2">
             <span
               className={[
-                'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold',
+                'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold backdrop-blur-xs',
                 excelBadge.tone,
               ].join(' ')}
             >
@@ -166,7 +166,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setOpsOpen(true)}
-              className="min-h-[40px] rounded-lg border border-slate-600 bg-slate-800 px-3 text-xs sm:text-sm font-semibold text-white hover:bg-slate-700 transition-colors"
+              className="min-h-[40px] rounded-lg border border-white/15 bg-white/10 px-3.5 text-xs sm:text-sm font-semibold text-white backdrop-blur-xs hover:bg-white/20 active:scale-95 transition-all"
             >
               {t.operationsBtn}
             </button>
@@ -174,7 +174,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setWorkflowOpen(true)}
-              className="min-h-[40px] rounded-lg border border-slate-600 bg-slate-800 px-3 text-xs sm:text-sm font-semibold text-white hover:bg-slate-700 transition-colors"
+              className="min-h-[40px] rounded-lg border border-white/15 bg-white/10 px-3.5 text-xs sm:text-sm font-semibold text-white backdrop-blur-xs hover:bg-white/20 active:scale-95 transition-all"
             >
               {t.workflowBtn}
             </button>
@@ -183,7 +183,7 @@ export default function App() {
               type="button"
               onClick={() => loadAll(false)}
               disabled={refreshing}
-              className="min-h-[40px] rounded-lg border border-slate-600 bg-slate-800 px-3 text-xs sm:text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-60 transition-colors"
+              className="min-h-[40px] rounded-lg border border-white/15 bg-white/10 px-3.5 text-xs sm:text-sm font-semibold text-white backdrop-blur-xs hover:bg-white/20 active:scale-95 disabled:opacity-60 transition-all"
             >
               {refreshing ? t.refreshing : t.refresh}
             </button>
@@ -192,19 +192,19 @@ export default function App() {
               href="http://127.0.0.1:4180/"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-[40px] items-center rounded-lg border border-slate-700 bg-slate-900 px-3 text-xs sm:text-sm font-semibold text-slate-200 hover:bg-slate-800 hover:text-white transition-colors"
+              className="inline-flex min-h-[40px] items-center rounded-lg border border-white/15 bg-slate-950/35 px-3 text-xs sm:text-sm font-semibold text-sky-100 hover:bg-slate-950/55 hover:text-white active:scale-95 transition-all"
             >
               {t.classicUiLink}
             </a>
 
-            <div className="inline-flex rounded-lg border border-slate-600 bg-slate-900 p-0.5">
+            <div className="inline-flex rounded-lg border border-white/20 bg-slate-950/45 p-0.5">
               <button
                 type="button"
                 onClick={() => setLang('th')}
                 aria-pressed={lang === 'th'}
                 className={[
                   'min-h-[34px] rounded-md px-2.5 text-xs font-bold transition-colors',
-                  lang === 'th' ? 'bg-[#0099d6] text-white' : 'text-slate-300 hover:text-white',
+                  lang === 'th' ? 'bg-[#00a8e8] text-slate-950 shadow-xs' : 'text-slate-200 hover:text-white',
                 ].join(' ')}
               >
                 ไทย
@@ -215,7 +215,7 @@ export default function App() {
                 aria-pressed={lang === 'en'}
                 className={[
                   'min-h-[34px] rounded-md px-2.5 text-xs font-bold transition-colors',
-                  lang === 'en' ? 'bg-[#0099d6] text-white' : 'text-slate-300 hover:text-white',
+                  lang === 'en' ? 'bg-[#00a8e8] text-slate-950 shadow-xs' : 'text-slate-200 hover:text-white',
                 ].join(' ')}
               >
                 EN
@@ -223,6 +223,11 @@ export default function App() {
             </div>
           </nav>
         </div>
+        {/* Specular Bendix Cyan Accent Line */}
+        <div
+          className="h-[3px] w-full bg-gradient-to-r from-[#0078a8] via-[#00d2ff] to-[#0078a8]"
+          aria-hidden="true"
+        />
       </header>
 
       {/* Main Content */}

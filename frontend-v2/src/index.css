@@ -31,17 +31,17 @@
 
 @layer base {
   :root {
-    --surface-command: #0f172a;
-    --surface-ground: #f1f4f8;
-    --surface-deck: #e6ecf2;
+    --surface-command: #061325;
+    --surface-ground: #eef2f6;
+    --surface-deck: #dce4ee;
     --surface-card: #ffffff;
     --ink-primary: #0f172a;
     --ink-secondary: #475569;
     --border-subtle: #d5dee8;
     --bendix-cyan: #0099d6;
-    --bendix-cyan-bright: #00a8e8;
+    --bendix-cyan-bright: #00c2ff;
     --bendix-cyan-dark: #006a99;
-    --ease-snappy: cubic-bezier(0.2, 0, 0, 1);
+    --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   html {
@@ -92,14 +92,62 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Sculpted bay tile spring motion */
 .bay-tile {
   transition:
-    transform 150ms var(--ease-snappy),
-    box-shadow 150ms var(--ease-snappy),
-    border-color 150ms var(--ease-snappy),
-    background-color 150ms var(--ease-snappy);
+    transform 180ms var(--ease-spring),
+    box-shadow 180ms var(--ease-spring),
+    border-color 160ms ease,
+    background-color 160ms ease,
+    opacity 160ms ease;
 }
 
+.bay-tile:active {
+  transform: scale(0.96);
+}
+
+/* Single-element deliberate focus sheen for the active selected bay (R-13 dose cap) */
+.bay-selected-sheen {
+  box-shadow:
+    0 0 0 3px rgba(0, 168, 232, 0.28),
+    0 10px 20px -6px rgba(0, 110, 160, 0.32);
+}
+
+/* Executive KPI card tactile elevation */
+.kpi-card {
+  transition:
+    transform 180ms var(--ease-spring),
+    box-shadow 180ms var(--ease-spring),
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+
+.kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px -10px rgba(15, 23, 42, 0.16);
+}
+
+.kpi-card:active {
+  transform: translateY(0) scale(0.985);
+}
+
+/* Smooth panel content transition when switching selected bays */
+@keyframes panelFadeIn {
+  from {
+    opacity: 0.35;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.panel-enter {
+  animation: panelFadeIn 190ms var(--ease-spring) forwards;
+}
+
+/* Slide-over drawer entrance */
 @keyframes drawerSlideIn {
   from {
     transform: translateX(100%);
@@ -110,5 +158,5 @@
 }
 
 .drawer-enter {
-  animation: drawerSlideIn 180ms var(--ease-snappy) forwards;
+  animation: drawerSlideIn 200ms var(--ease-spring) forwards;
 }

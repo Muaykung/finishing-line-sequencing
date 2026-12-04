@@ -15,14 +15,14 @@ export default function FinishingQueues({ finishing, onLocatePosition, t }) {
     const following = items.slice(1, 5);
     const isOe = code === 'OE';
     const headerTone = isOe
-      ? 'bg-[#0078a8] text-white'
-      : 'bg-[#0f766e] text-white';
+      ? 'bg-gradient-to-r from-[#005f87] to-[#0089c4] text-white'
+      : 'bg-gradient-to-r from-[#0b5a53] to-[#0f766e] text-white';
     const countTone = isOe
       ? 'bg-white/20 text-white border-white/30'
       : 'bg-white/20 text-white border-white/30';
 
     return (
-      <div className="rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-xs">
+      <div className="rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-sm transition-shadow hover:shadow-md">
         <div className={['flex items-center justify-between px-4 py-3', headerTone].join(' ')}>
           <div className="flex items-center gap-2.5">
             <span className="inline-flex rounded-md bg-white/20 px-2 py-0.5 text-xs font-bold text-white tracking-wide">

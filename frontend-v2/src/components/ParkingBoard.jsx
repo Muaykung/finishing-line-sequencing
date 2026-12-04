@@ -153,11 +153,11 @@ export default function ParkingBoard({
                 aria-pressed={isSelected}
                 aria-label={`${pos.id}, ${pos.status}${modelLabel ? `, ${modelLabel}` : ''}`}
                 className={[
-                  'bay-tile relative flex flex-col items-center justify-between overflow-hidden rounded-lg border px-1 pb-1.5 pt-2 min-h-[60px] text-center shadow-2xs',
+                  'bay-tile relative flex flex-col items-center justify-between overflow-hidden rounded-lg border border-b-2 px-1 pb-1.5 pt-2 min-h-[62px] text-center shadow-2xs',
                   style.tile,
                   isSelected
-                    ? 'ring-2 ring-[#0099d6] ring-offset-2 border-[#006a99] -translate-y-0.5 shadow-md z-10'
-                    : 'hover:-translate-y-0.5 hover:shadow-xs',
+                    ? 'bay-selected-sheen border-[#0078a8] -translate-y-1 z-10'
+                    : 'hover:-translate-y-0.5 hover:shadow-sm',
                   !isMatch ? 'opacity-20' : '',
                 ].join(' ')}
               >
@@ -256,14 +256,15 @@ export default function ParkingBoard({
         </div>
       </div>
 
-      {/* Colorful Interactive 4-Status Summary Cards */}
+      {/* Colorful Executive 4-Status Summary Cards */}
       <div
         role="group"
         aria-label="Filter parking status"
-        className="mt-5 grid grid-cols-2 lg:grid-cols-4 gap-3"
+        className="mt-5 grid grid-cols-2 lg:grid-cols-4 gap-3.5"
       >
         {statusCards.map((card) => {
           const active = statusFilter === card.key;
+          const pct = Math.round((card.count / total) * 100);
           return (
             <button
               key={card.key}
@@ -271,38 +272,57 @@ export default function ParkingBoard({
               onClick={() => onStatusFilterChange(active ? 'all' : card.key)}
               aria-pressed={active}
               className={[
-                'flex items-center justify-between rounded-xl border-2 px-4 py-3 text-left transition-colors min-h-[68px]',
+                'kpi-card relative overflow-hidden flex flex-col justify-between rounded-xl border-2 px-4 py-3.5 text-left min-h-[82px]',
                 active ? card.style.cardActive : card.style.cardIdle,
               ].join(' ')}
             >
-              <div>
-                <div className="flex items-center gap-2">
-                  <span
+              <div className="flex w-full items-start justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={[
+                        'h-2.5 w-2.5 rounded-full',
+                        active ? 'bg-white' : card.style.dot,
+                      ].join(' ')}
+                      aria-hidden="true"
+                    />
+                    <span className="text-xs sm:text-sm font-bold">{card.label}</span>
+                  </div>
+                  <p
                     className={[
-                      'h-2.5 w-2.5 rounded-full',
-                      active ? 'bg-white' : card.style.dot,
+                      'mt-0.5 text-[11px] font-semibold tabular-nums',
+                      active ? 'opacity-90' : 'text-slate-600',
                     ].join(' ')}
-                    aria-hidden="true"
-                  />
-                  <span className="text-xs sm:text-sm font-bold">{card.label}</span>
+                  >
+                    {pct}% ({card.count}/{total})
+                  </p>
                 </div>
-                <p
+                <span
                   className={[
-                    'mt-0.5 text-[11px]',
-                    active ? 'opacity-90' : 'text-slate-600',
+                    'text-2xl sm:text-3xl font-bold tabular-nums leading-none',
+                    active ? '' : card.style.countIdle,
                   ].join(' ')}
                 >
-                  {Math.round((card.count / total) * 100)}%
-                </p>
+                  {card.count}
+                </span>
               </div>
-              <span
+
+              {/* Subtle proportional meter inside each KPI card */}
+              <div
                 className={[
-                  'text-2xl sm:text-3xl font-bold tabular-nums leading-none',
-                  active ? '' : card.style.countIdle,
+                  'mt-2.5 h-1 w-full overflow-hidden rounded-full',
+                  active ? 'bg-white/25' : 'bg-slate-200/80',
                 ].join(' ')}
+                aria-hidden="true"
               >
-                {card.count}
-              </span>
+                <div
+                  className={[
+                    'h-full rounded-full transition-all duration-300',
+                    active ? 'bg-white' : card.style.topBar,
+                  ].join(' ')}
+                  style={{ width: `${Math.max(pct, card.count > 0 ? 4 : 0)}%` }}
+                />
+              </div>
             </button>
           );
         })}
@@ -381,8 +401,8 @@ export default function ParkingBoard({
         </div>
       )}
 
-      {/* Recessed Industrial Floor Deck */}
-      <div className="mt-5 rounded-xl border border-slate-300/90 bg-[#dce5f0] p-3.5 sm:p-4 space-y-4">
+      {/* Recessed Anodized Industrial Floor Deck */}
+      <div className="mt-5 rounded-2xl border border-slate-300/90 bg-[#dce4ee] p-3.5 sm:p-5 shadow-inner space-y-4">
         {renderLane(laneA, t.laneA, 'A')}
 
         {/* Physical Center Trolley Aisle Divider */}
