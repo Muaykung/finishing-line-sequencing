@@ -1,0 +1,114 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "Sarabun";
+  src: url("./assets/fonts/Sarabun-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Sarabun";
+  src: url("./assets/fonts/Sarabun-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Sarabun";
+  src: url("./assets/fonts/Sarabun-SemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Sarabun";
+  src: url("./assets/fonts/Sarabun-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@layer base {
+  :root {
+    --surface-command: #0f172a;
+    --surface-ground: #f1f4f8;
+    --surface-deck: #e6ecf2;
+    --surface-card: #ffffff;
+    --ink-primary: #0f172a;
+    --ink-secondary: #475569;
+    --border-subtle: #d5dee8;
+    --bendix-cyan: #0099d6;
+    --bendix-cyan-bright: #00a8e8;
+    --bendix-cyan-dark: #006a99;
+    --ease-snappy: cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  html {
+    font-family: "Sarabun", "Segoe UI", system-ui, sans-serif;
+    background-color: var(--surface-ground);
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  button:not(:disabled),
+  a[href],
+  select:not(:disabled),
+  summary,
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--bendix-cyan-bright);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.bay-tile {
+  transition:
+    transform 150ms var(--ease-snappy),
+    box-shadow 150ms var(--ease-snappy),
+    border-color 150ms var(--ease-snappy),
+    background-color 150ms var(--ease-snappy);
+}
+
+@keyframes drawerSlideIn {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.drawer-enter {
+  animation: drawerSlideIn 180ms var(--ease-snappy) forwards;
+}

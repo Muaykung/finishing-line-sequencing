@@ -1,6 +1,7 @@
 .venv/
 **/node_modules/
 demo-3d/dist/
+frontend-v2/dist/
 **/__pycache__/
 *.py[cod]
 *.log
