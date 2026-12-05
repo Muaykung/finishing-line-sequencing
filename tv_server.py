@@ -97,12 +97,12 @@ def create_server(bind,port,dist,clients,upstream=read_worker_api):
     return server
 
 def main():
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--configure',action='store_true');parser.add_argument('--bind',default='127.0.0.1');parser.add_argument('--client',action='append',default=[]);parser.add_argument('--port',type=int,default=4185)
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--configure',action='store_true');parser.add_argument('--bind',default='127.0.0.1');parser.add_argument('--client',action='append',default=[]);parser.add_argument('--port',type=int,default=4185);parser.add_argument('--dist',default='demo-3d/dist')
     args=parser.parse_args();path=ROOT/'output/tv-host.json'
     if args.configure:
         value=validate_config({'bind':args.bind,'port':args.port,'clients':args.client});path.parent.mkdir(exist_ok=True);path.write_text(json.dumps(value,indent=2),encoding='utf-8');print('Saved private TV settings. No listener or firewall change was made.');return
-    config=load_config(path);dist=ROOT/'demo-3d/dist'
-    if not (dist/'index.html').is_file():raise RuntimeError('Build the website first: npm.cmd --prefix demo-3d run build')
+    config=load_config(path);dist=(ROOT/args.dist).resolve()
+    if not (dist/'index.html').is_file():raise RuntimeError(f'Build the website first: {dist}')
     server=create_server(config['bind'],config['port'],dist,config['clients'])
     print(f"TV display: http://{config['bind']}:{config['port']}/?lang=th (read-only)",flush=True)
     try:server.serve_forever()

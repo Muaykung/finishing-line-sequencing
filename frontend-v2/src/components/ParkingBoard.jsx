@@ -161,42 +161,56 @@ export default function ParkingBoard({
         : 'bg-sky-300 text-slate-950';
 
     return (
-      <div className="space-y-2">
+      <div className={tvMode ? 'space-y-1' : 'space-y-2'}>
         <div className="flex items-center justify-between px-0.5">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <span
               className={[
-                'inline-flex h-6 w-6 items-center justify-center rounded-md text-xs font-extrabold shadow-xs',
+                'inline-flex items-center justify-center rounded-md font-extrabold shadow-xs',
+                tvMode ? 'h-5 w-5 text-[11px]' : 'h-6 w-6 text-xs',
                 laneBadgeColor,
               ].join(' ')}
             >
               {laneCode}
             </span>
-            <h3 className="text-sm font-bold text-white tracking-tight">
+            <h3 className={[tvMode ? 'text-xs' : 'text-sm', 'font-bold text-white tracking-tight'].join(' ')}>
               {title}{' '}
               <span className="font-medium text-slate-400">
                 ({lanePositions.length} {t.positionsUnit})
               </span>
             </h3>
           </div>
-          <span className="text-xs font-semibold text-slate-400 tabular-nums">
+          <span className="text-[11px] font-semibold text-slate-400 tabular-nums">
             {laneCode}1 .. {laneCode}25
           </span>
         </div>
 
         {/* Full-width aligned 5-zone markers directly over columns 1-5 .. 21-25 */}
-        <div className="hidden xl:grid xl:grid-cols-5 gap-1.5 text-center text-[11px] font-bold text-sky-200/80 tabular-nums">
+        <div
+          className={[
+            'hidden xl:grid xl:grid-cols-5 text-center font-bold text-sky-200/80 tabular-nums',
+            tvMode ? 'gap-1 text-[10px]' : 'gap-1.5 text-[11px]',
+          ].join(' ')}
+        >
           {ZONE_RANGES.map((z) => (
             <span
               key={z}
-              className="rounded-md border border-white/10 bg-white/5 py-0.5 tracking-wide"
+              className={[
+                'rounded-md border border-white/10 bg-white/5 tracking-wide',
+                tvMode ? 'py-0' : 'py-0.5',
+              ].join(' ')}
             >
               {laneCode}{z}
             </span>
           ))}
         </div>
 
-        <div className="grid grid-cols-5 sm:grid-cols-5 md:grid-cols-10 xl:grid-cols-[repeat(25,minmax(0,1fr))] gap-1.5">
+        <div
+          className={[
+            'grid grid-cols-5 sm:grid-cols-5 md:grid-cols-10 xl:grid-cols-[repeat(25,minmax(0,1fr))]',
+            tvMode ? 'gap-1' : 'gap-1.5',
+          ].join(' ')}
+        >
           {lanePositions.map((pos) => {
             const style = STATUS_STYLES[pos.status] || STATUS_STYLES['needs-check'];
             const isSelected = pos.id === selectedId;
@@ -215,7 +229,8 @@ export default function ParkingBoard({
                 aria-pressed={isSelected}
                 aria-label={`${pos.id}, ${pos.status}${modelLabel ? `, ${modelLabel}` : ''}`}
                 className={[
-                  'bay-tile relative flex flex-col items-center justify-between overflow-hidden rounded-lg border border-b-2 px-1 pb-1.5 pt-2 min-h-[64px] text-center',
+                  'bay-tile relative flex flex-col items-center justify-between overflow-hidden rounded-lg border border-b-2 px-1 text-center',
+                  tvMode ? 'pb-1 pt-1.5 min-h-[48px] 2xl:min-h-[56px]' : 'pb-1.5 pt-2 min-h-[64px]',
                   style.tile,
                   isSelected
                     ? 'bay-selected-sheen ring-2 ring-[#00d2ff] ring-offset-2 ring-offset-[#0f1f38] border-[#00d2ff] -translate-y-1 z-10'
@@ -281,216 +296,279 @@ export default function ParkingBoard({
   return (
     <section
       aria-labelledby="floor-map-heading"
-      className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-6 shadow-sm"
+      className={[
+        'rounded-2xl border border-slate-200/90 bg-white shadow-sm',
+        tvMode ? 'shrink-0 p-2.5 sm:p-3' : 'p-4 sm:p-6',
+      ].join(' ')}
     >
-      {/* Top Control Header */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h2 id="floor-map-heading" className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
-            {t.floorMapTitle}
-          </h2>
-          <p className="text-sm text-slate-600 mt-0.5">{t.floorMapHint}</p>
-        </div>
-
-        {!tvMode && (
-          <div className="flex flex-col sm:flex-row gap-2 w-full lg:w-auto">
-            <div className="relative flex-1 sm:w-96">
-              <label htmlFor="floor-search" className="sr-only">
-                {t.searchPlaceholder}
-              </label>
-              <svg
-                width="17"
-                height="17"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
-              >
-                <circle cx="11" cy="11" r="8" />
-                <path d="m21 21-4.3-4.3" />
-              </svg>
-              <input
-                id="floor-search"
-                type="search"
-                value={searchQuery}
-                onChange={(e) => onSearchChange(e.target.value)}
-                placeholder={t.searchPlaceholder}
-                className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-slate-50 pl-10 pr-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-500 focus:bg-white focus:border-[#0099d6] focus:outline-none"
-              />
-            </div>
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => onSearchChange('')}
-                className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                {t.clearSearch}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onOpenFindModel}
-              className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 text-xs sm:text-sm font-semibold text-slate-800 hover:border-[#0078a8] hover:text-[#0078a8] transition-colors shrink-0"
-            >
-              {t.findModelBtn}
-            </button>
-            <button
-              type="button"
-              onClick={onOpenAllSlots}
-              className="min-h-[44px] rounded-xl bg-slate-900 px-3.5 text-xs sm:text-sm font-semibold text-white hover:bg-[#0078a8] transition-colors shrink-0"
-            >
-              {t.allSlotsBtn}
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Executive 4-Status KPI Cards with Semantic Icons */}
-      <div
-        role="group"
-        aria-label="Filter parking status"
-        className="mt-5 grid grid-cols-2 lg:grid-cols-4 gap-3.5"
-      >
-        {statusCards.map((card) => {
-          const active = statusFilter === card.key;
-          const pct = Math.round((card.count / total) * 100);
-          return (
-            <button
-              key={card.key}
-              type="button"
-              onClick={() => onStatusFilterChange(active ? 'all' : card.key)}
-              aria-pressed={active}
-              className={[
-                'kpi-card relative overflow-hidden flex flex-col justify-between rounded-xl border-2 px-4 py-3.5 text-left min-h-[88px]',
-                active ? card.style.cardActive : card.style.cardIdle,
-              ].join(' ')}
-            >
-              <div className="flex w-full items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <span
+      {tvMode ? (
+        /* Compact Single-Row TV Telemetry Bar (KPI Pills + Priority Legend) */
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 id="floor-map-heading" className="text-sm font-bold text-slate-900 tracking-tight pr-1">
+              {t.floorMapTitle}
+            </h2>
+            <div role="group" aria-label="Filter parking status" className="flex flex-wrap items-center gap-1.5">
+              {statusCards.map((card) => {
+                const active = statusFilter === card.key;
+                return (
+                  <button
+                    key={card.key}
+                    type="button"
+                    onClick={() => onStatusFilterChange(active ? 'all' : card.key)}
+                    aria-pressed={active}
                     className={[
-                      'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
-                      active ? card.style.iconActive : card.style.iconIdle,
+                      'inline-flex items-center gap-2 rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors',
+                      active ? card.style.cardActive : card.style.cardIdle,
                     ].join(' ')}
                   >
-                    <StatusIcon kind={card.key} />
-                  </span>
-                  <div>
-                    <span className="block text-xs sm:text-sm font-bold leading-tight">
-                      {card.label}
-                    </span>
                     <span
                       className={[
-                        'text-[11px] font-semibold tabular-nums',
-                        active ? 'opacity-90' : 'text-slate-500',
+                        'h-2.5 w-2.5 rounded-full shrink-0',
+                        active ? 'bg-white' : card.style.meterIdle,
+                      ].join(' ')}
+                      aria-hidden="true"
+                    />
+                    <span>{card.label}</span>
+                    <span
+                      className={[
+                        'text-sm font-extrabold tabular-nums leading-none',
+                        active ? '' : card.style.countIdle,
                       ].join(' ')}
                     >
-                      {pct}% ({card.count}/{total})
+                      {card.count}
                     </span>
-                  </div>
-                </div>
-                <span
-                  className={[
-                    'text-2xl sm:text-3xl font-extrabold tabular-nums leading-none',
-                    active ? '' : card.style.countIdle,
-                  ].join(' ')}
-                >
-                  {card.count}
-                </span>
-              </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-              <div
-                className={[
-                  'mt-3 h-1.5 w-full overflow-hidden rounded-full',
-                  active ? 'bg-white/25' : 'bg-slate-100',
-                ].join(' ')}
-                aria-hidden="true"
-              >
-                <div
-                  className={[
-                    'h-full rounded-full transition-all duration-300',
-                    active ? 'bg-white' : card.style.meterIdle,
-                  ].join(' ')}
-                  style={{ width: `${Math.max(pct, card.count > 0 ? 4 : 0)}%` }}
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-slate-700 shrink-0">
+            <span className="inline-flex items-center gap-1 rounded-md bg-red-50 border border-red-200 px-2 py-0.5 text-red-900">
+              <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-red-600 text-[10px] font-bold text-white">1</span>
+              {t.priority1}
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-md bg-orange-50 border border-orange-200 px-2 py-0.5 text-orange-900">
+              <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-orange-500 text-[10px] font-bold text-white">2</span>
+              {t.priority2}
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-md bg-yellow-50 border border-yellow-300 px-2 py-0.5 text-yellow-950">
+              <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-yellow-400 text-[10px] font-bold text-slate-950">3</span>
+              {t.priority3}
+            </span>
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* Top Control Header */}
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <h2 id="floor-map-heading" className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
+                {t.floorMapTitle}
+              </h2>
+              <p className="text-sm text-slate-600 mt-0.5">{t.floorMapHint}</p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2 w-full lg:w-auto">
+              <div className="relative flex-1 sm:w-96">
+                <label htmlFor="floor-search" className="sr-only">
+                  {t.searchPlaceholder}
+                </label>
+                <svg
+                  width="17"
+                  height="17"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+                >
+                  <circle cx="11" cy="11" r="8" />
+                  <path d="m21 21-4.3-4.3" />
+                </svg>
+                <input
+                  id="floor-search"
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => onSearchChange(e.target.value)}
+                  placeholder={t.searchPlaceholder}
+                  className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-slate-50 pl-10 pr-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-500 focus:bg-white focus:border-[#0099d6] focus:outline-none"
                 />
               </div>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Live Capacity Bar + Priority Legend */}
-      <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex-1 space-y-1.5">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-600">
-            <span>{t.capacityLabel}</span>
-            {statusFilter !== 'all' && (
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => onSearchChange('')}
+                  className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  {t.clearSearch}
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => onStatusFilterChange('all')}
-                className="text-[#0078a8] hover:underline font-bold"
+                onClick={onOpenFindModel}
+                className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 text-xs sm:text-sm font-semibold text-slate-800 hover:border-[#0078a8] hover:text-[#0078a8] transition-colors shrink-0"
               >
-                {t.filterAll} ({total})
+                {t.findModelBtn}
               </button>
-            )}
+              <button
+                type="button"
+                onClick={onOpenAllSlots}
+                className="min-h-[44px] rounded-xl bg-slate-900 px-3.5 text-xs sm:text-sm font-semibold text-white hover:bg-[#0078a8] transition-colors shrink-0"
+              >
+                {t.allSlotsBtn}
+              </button>
+            </div>
           </div>
-          <div
-            className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-200"
-            role="img"
-            aria-label={`${t.capacityLabel}: ${availCount} ${t.statusAvailable}, ${resCount} ${t.statusReserved}, ${occCount} ${t.statusOccupied}, ${checkCount} ${t.statusNeedsCheck}`}
-          >
-            {availCount > 0 && (
-              <div
-                className="bg-emerald-500 transition-all duration-300"
-                style={{ width: `${(availCount / total) * 100}%` }}
-              />
-            )}
-            {resCount > 0 && (
-              <div
-                className="bg-amber-400 transition-all duration-300"
-                style={{ width: `${(resCount / total) * 100}%` }}
-              />
-            )}
-            {occCount > 0 && (
-              <div
-                className="bg-[#0099d6] transition-all duration-300"
-                style={{ width: `${(occCount / total) * 100}%` }}
-              />
-            )}
-            {checkCount > 0 && (
-              <div
-                className="bg-slate-300 transition-all duration-300"
-                style={{ width: `${(checkCount / total) * 100}%` }}
-              />
-            )}
-          </div>
-        </div>
 
-        {/* Priority Legend (1 Red / 2 Orange / 3 Yellow) */}
-        <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-700 shrink-0">
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-red-50 border border-red-200 px-2.5 py-1 text-red-900">
-            <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-red-600 text-[10px] font-bold text-white">1</span>
-            {t.priority1}
-          </span>
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-orange-50 border border-orange-200 px-2.5 py-1 text-orange-900">
-            <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-orange-500 text-[10px] font-bold text-white">2</span>
-            {t.priority2}
-          </span>
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-yellow-50 border border-yellow-300 px-2.5 py-1 text-yellow-950">
-            <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-yellow-400 text-[10px] font-bold text-slate-950">3</span>
-            {t.priority3}
-          </span>
-        </div>
-      </div>
+          {/* Executive 4-Status KPI Cards with Semantic Icons */}
+          <div
+            role="group"
+            aria-label="Filter parking status"
+            className="mt-5 grid grid-cols-2 lg:grid-cols-4 gap-3.5"
+          >
+            {statusCards.map((card) => {
+              const active = statusFilter === card.key;
+              const pct = Math.round((card.count / total) * 100);
+              return (
+                <button
+                  key={card.key}
+                  type="button"
+                  onClick={() => onStatusFilterChange(active ? 'all' : card.key)}
+                  aria-pressed={active}
+                  className={[
+                    'kpi-card relative overflow-hidden flex flex-col justify-between rounded-xl border-2 px-4 py-3.5 text-left min-h-[88px]',
+                    active ? card.style.cardActive : card.style.cardIdle,
+                  ].join(' ')}
+                >
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className={[
+                          'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
+                          active ? card.style.iconActive : card.style.iconIdle,
+                        ].join(' ')}
+                      >
+                        <StatusIcon kind={card.key} />
+                      </span>
+                      <div>
+                        <span className="block text-xs sm:text-sm font-bold leading-tight">
+                          {card.label}
+                        </span>
+                        <span
+                          className={[
+                            'text-[11px] font-semibold tabular-nums',
+                            active ? 'opacity-90' : 'text-slate-500',
+                          ].join(' ')}
+                        >
+                          {pct}% ({card.count}/{total})
+                        </span>
+                      </div>
+                    </div>
+                    <span
+                      className={[
+                        'text-2xl sm:text-3xl font-extrabold tabular-nums leading-none',
+                        active ? '' : card.style.countIdle,
+                      ].join(' ')}
+                    >
+                      {card.count}
+                    </span>
+                  </div>
+
+                  <div
+                    className={[
+                      'mt-3 h-1.5 w-full overflow-hidden rounded-full',
+                      active ? 'bg-white/25' : 'bg-slate-100',
+                    ].join(' ')}
+                    aria-hidden="true"
+                  >
+                    <div
+                      className={[
+                        'h-full rounded-full transition-all duration-300',
+                        active ? 'bg-white' : card.style.meterIdle,
+                      ].join(' ')}
+                      style={{ width: `${Math.max(pct, card.count > 0 ? 4 : 0)}%` }}
+                    />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Live Capacity Bar + Priority Legend */}
+          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex-1 space-y-1.5">
+              <div className="flex items-center justify-between text-xs font-semibold text-slate-600">
+                <span>{t.capacityLabel}</span>
+                {statusFilter !== 'all' && (
+                  <button
+                    type="button"
+                    onClick={() => onStatusFilterChange('all')}
+                    className="text-[#0078a8] hover:underline font-bold"
+                  >
+                    {t.filterAll} ({total})
+                  </button>
+                )}
+              </div>
+              <div
+                className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-200"
+                role="img"
+                aria-label={`${t.capacityLabel}: ${availCount} ${t.statusAvailable}, ${resCount} ${t.statusReserved}, ${occCount} ${t.statusOccupied}, ${checkCount} ${t.statusNeedsCheck}`}
+              >
+                {availCount > 0 && (
+                  <div
+                    className="bg-emerald-500 transition-all duration-300"
+                    style={{ width: `${(availCount / total) * 100}%` }}
+                  />
+                )}
+                {resCount > 0 && (
+                  <div
+                    className="bg-amber-400 transition-all duration-300"
+                    style={{ width: `${(resCount / total) * 100}%` }}
+                  />
+                )}
+                {occCount > 0 && (
+                  <div
+                    className="bg-[#0099d6] transition-all duration-300"
+                    style={{ width: `${(occCount / total) * 100}%` }}
+                  />
+                )}
+                {checkCount > 0 && (
+                  <div
+                    className="bg-slate-300 transition-all duration-300"
+                    style={{ width: `${(checkCount / total) * 100}%` }}
+                  />
+                )}
+              </div>
+            </div>
+
+            {/* Priority Legend (1 Red / 2 Orange / 3 Yellow) */}
+            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-700 shrink-0">
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-red-50 border border-red-200 px-2.5 py-1 text-red-900">
+                <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-red-600 text-[10px] font-bold text-white">1</span>
+                {t.priority1}
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-orange-50 border border-orange-200 px-2.5 py-1 text-orange-900">
+                <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-orange-500 text-[10px] font-bold text-white">2</span>
+                {t.priority2}
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-yellow-50 border border-yellow-300 px-2.5 py-1 text-yellow-950">
+                <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-yellow-400 text-[10px] font-bold text-slate-950">3</span>
+                {t.priority3}
+              </span>
+            </div>
+          </div>
+        </>
+      )}
 
       {!hasAnyMatch && (
         <div
           role="status"
-          className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-950"
+          className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-sm font-medium text-amber-950"
         >
           {t.noSearchMatch}
         </div>
@@ -500,17 +578,21 @@ export default function ParkingBoard({
       {agingCarts.length > 0 && (
         <div
           role="status"
-          className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs sm:text-sm text-amber-950"
+          className={[
+            'flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-950',
+            tvMode ? 'mt-2 px-3 py-1 text-xs' : 'mt-4 px-4 py-2.5 text-xs sm:text-sm',
+          ].join(' ')}
         >
           <span className="font-bold">{t.agingBannerTitle}:</span>
           <div className="flex flex-wrap items-center gap-1.5">
-            {agingCarts.map(({ pos, hours }) => (
+            {(tvMode ? agingCarts.slice(0, 6) : agingCarts).map(({ pos, hours }) => (
               <button
                 key={pos.id}
                 type="button"
                 onClick={() => onSelect(pos.id)}
                 className={[
-                  'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold tabular-nums transition-colors',
+                  'inline-flex items-center gap-1 rounded-lg border font-bold tabular-nums transition-colors',
+                  tvMode ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs',
                   hours >= 24
                     ? 'border-rose-300 bg-rose-100 text-rose-900 hover:bg-rose-200'
                     : 'border-amber-400 bg-white text-amber-950 hover:bg-amber-100',
@@ -520,18 +602,36 @@ export default function ParkingBoard({
                 <span>({formatWaitDuration(pos.assignment.startedAt, lang)})</span>
               </button>
             ))}
+            {tvMode && agingCarts.length > 6 && (
+              <span className="text-[11px] font-bold text-amber-900">
+                +{agingCarts.length - 6}
+              </span>
+            )}
           </div>
         </div>
       )}
 
       {/* Dark Obsidian 50-Bay Floor Stage */}
-      <div className="mt-5 rounded-2xl border border-[#1e3a5f] bg-gradient-to-b from-[#0b1628] via-[#0f1f38] to-[#122642] p-4 sm:p-5 shadow-lg space-y-4">
+      <div
+        className={[
+          'rounded-2xl border border-[#1e3a5f] bg-gradient-to-b from-[#0b1628] via-[#0f1f38] to-[#122642] shadow-lg',
+          tvMode ? 'mt-2 p-2.5 space-y-1.5' : 'mt-5 p-4 sm:p-5 space-y-4',
+        ].join(' ')}
+      >
         {renderLane(laneA, t.laneA, 'A')}
 
         {/* Illuminated Center Trolley Aisle Divider */}
-        <div className="relative flex items-center justify-center py-1.5" aria-hidden="true">
+        <div
+          className={['relative flex items-center justify-center', tvMode ? 'py-0.5' : 'py-1.5'].join(' ')}
+          aria-hidden="true"
+        >
           <div className="absolute inset-x-0 border-t-2 border-dashed border-sky-400/25" />
-          <span className="relative rounded-md border border-sky-400/30 bg-[#0d1c33] px-3.5 py-0.5 text-[11px] font-bold tracking-wider text-sky-200">
+          <span
+            className={[
+              'relative rounded-md border border-sky-400/30 bg-[#0d1c33] font-bold tracking-wider text-sky-200',
+              tvMode ? 'px-3 py-0 text-[10px]' : 'px-3.5 py-0.5 text-[11px]',
+            ].join(' ')}
+          >
             {t.aisleLabel}
           </span>
         </div>

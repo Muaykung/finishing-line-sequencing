@@ -1,7 +1,13 @@
 import React from 'react';
 import { extractModelLabel } from '../api/trolleyApi';
 
-export default function FinishingQueues({ finishing, onLocatePosition, horizontal = false, t }) {
+export default function FinishingQueues({
+  finishing,
+  onLocatePosition,
+  horizontal = false,
+  compactTv = false,
+  t,
+}) {
   const isConnected =
     finishing &&
     finishing.status === 'available' &&
@@ -12,23 +18,29 @@ export default function FinishingQueues({ finishing, onLocatePosition, horizonta
 
   const renderQueueCard = (title, code, items) => {
     const nextItem = items[0];
-    const following = items.slice(1, 5);
+    const following = items.slice(1, compactTv ? 4 : 5);
     const isOe = code === 'OE';
     const headerTone = isOe
       ? 'bg-gradient-to-r from-[#005f87] to-[#0089c4] text-white'
       : 'bg-gradient-to-r from-[#0b5a53] to-[#0f766e] text-white';
-    const countTone = isOe
-      ? 'bg-white/20 text-white border-white/30'
-      : 'bg-white/20 text-white border-white/30';
+    const countTone = 'bg-white/20 text-white border-white/30';
 
     return (
-      <div className="flex-1 flex flex-col rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-sm transition-shadow hover:shadow-md">
-        <div className={['flex items-center justify-between px-4 py-3', headerTone].join(' ')}>
-          <div className="flex items-center gap-2.5">
+      <div className="flex-1 min-h-0 flex flex-col rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-sm transition-shadow hover:shadow-md">
+        <div
+          className={[
+            'flex items-center justify-between shrink-0',
+            compactTv ? 'px-3.5 py-2' : 'px-4 py-3',
+            headerTone,
+          ].join(' ')}
+        >
+          <div className="flex items-center gap-2">
             <span className="inline-flex rounded-md bg-white/20 px-2 py-0.5 text-xs font-bold text-white tracking-wide">
               {code}
             </span>
-            <h3 className="text-base font-bold text-white">{title}</h3>
+            <h3 className={[compactTv ? 'text-sm' : 'text-base', 'font-bold text-white'].join(' ')}>
+              {title}
+            </h3>
           </div>
           <span
             className={[
@@ -40,14 +52,79 @@ export default function FinishingQueues({ finishing, onLocatePosition, horizonta
           </span>
         </div>
 
-        <div className="flex-1 flex flex-col justify-center p-4">
+        <div
+          className={[
+            'flex-1 min-h-0 flex flex-col justify-center',
+            compactTv ? 'p-3 overflow-hidden' : 'p-4',
+          ].join(' ')}
+        >
           {!isConnected ? (
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600 leading-relaxed">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 leading-relaxed">
               <p className="font-bold text-slate-800">{t.finishingOffline}</p>
               <p className="mt-1">{t.finishingOfflineHint}</p>
             </div>
           ) : items.length === 0 ? (
-            <p className="text-sm text-slate-600">{t.finishingEmptyLine}</p>
+            <p className="text-sm font-medium text-slate-600">{t.finishingEmptyLine}</p>
+          ) : compactTv ? (
+            <div className="grid grid-cols-1 xl:grid-cols-[1.15fr_1fr] gap-2.5 items-stretch h-full min-h-0">
+              {nextItem && (
+                <button
+                  type="button"
+                  onClick={() => onLocatePosition(nextItem.positionId)}
+                  className="rounded-xl border-2 border-[#0099d6]/50 bg-sky-50/70 p-3 text-left flex flex-col justify-center hover:bg-sky-100/70 transition-colors"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-block rounded bg-[#0078a8] px-2 py-0.5 text-[11px] font-bold text-white">
+                      {t.nextPickupBadge} #1
+                    </span>
+                    <span className="text-xs font-bold text-[#0078a8] tabular-nums">
+                      {nextItem.quantity} {nextItem.unit || ''}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 flex items-baseline gap-2.5 min-w-0">
+                    <span className="text-2xl font-extrabold text-slate-950 tabular-nums shrink-0">
+                      {nextItem.positionId}
+                    </span>
+                    <span className="truncate text-base font-bold text-slate-800">
+                      {extractModelLabel(nextItem.description) || nextItem.workOrder}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs font-medium text-slate-700 tabular-nums truncate">
+                    WO {nextItem.workOrder}
+                  </p>
+                </button>
+              )}
+
+              {following.length > 0 ? (
+                <ol className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-slate-50/50 flex flex-col justify-center overflow-hidden">
+                  {following.map((item, idx) => (
+                    <li key={`${item.positionId}-${item.workOrder}-${idx}`}>
+                      <button
+                        type="button"
+                        onClick={() => onLocatePosition(item.positionId)}
+                        className="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-left text-xs hover:bg-sky-50 transition-colors"
+                      >
+                        <div className="min-w-0 flex items-center gap-1.5">
+                          <span className="font-extrabold text-slate-900 tabular-nums shrink-0">
+                            #{idx + 2} · {item.positionId}
+                          </span>
+                          <span className="truncate font-semibold text-slate-700">
+                            {extractModelLabel(item.description) || item.workOrder}
+                          </span>
+                        </div>
+                        <span className="text-[11px] font-semibold text-slate-500 tabular-nums shrink-0">
+                          WO {item.workOrder}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 flex items-center justify-center px-3 py-2 text-xs text-slate-500">
+                  {t.finishingEmptyLine}
+                </div>
+              )}
+            </div>
           ) : (
             <div className="space-y-3">
               {/* Primary Next Pickup Callout (Hierarchical emphasis per R-14) */}
@@ -120,7 +197,9 @@ export default function FinishingQueues({ finishing, onLocatePosition, horizonta
     <aside
       aria-labelledby="finishing-heading"
       className={
-        horizontal
+        compactTv
+          ? 'flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2 gap-3'
+          : horizontal
           ? 'grid grid-cols-1 md:grid-cols-2 gap-6'
           : 'flex-1 flex flex-col gap-4'
       }

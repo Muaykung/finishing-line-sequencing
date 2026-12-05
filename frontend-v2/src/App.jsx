@@ -18,7 +18,25 @@ import LiveStartModal from './components/LiveStartModal';
 import AnalyticsModal from './components/AnalyticsModal';
 
 export default function App() {
-  const [lang, setLang] = useState('th');
+  const isTvGateway = useMemo(() => {
+    try {
+      return (
+        window.location.port === '4185' ||
+        document.documentElement.dataset.tvDisplay === 'true' ||
+        Boolean(document.querySelector('script[src="/tv/client.js"]'))
+      );
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const [lang, setLang] = useState(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('lang') === 'en' ? 'en' : 'th';
+    } catch {
+      return 'th';
+    }
+  });
   const [parking, setParking] = useState(null);
   const [writeback, setWriteback] = useState(null);
   const [finishing, setFinishing] = useState(null);
@@ -38,14 +56,33 @@ export default function App() {
   const [analyticsOpen, setAnalyticsOpen] = useState(false);
   const [tvMode, setTvMode] = useState(() => {
     try {
-      return new URLSearchParams(window.location.search).get('tv') === '1';
+      return isTvGateway || new URLSearchParams(window.location.search).get('tv') === '1';
     } catch {
-      return false;
+      return isTvGateway;
     }
   });
   const [clockText, setClockText] = useState('');
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [toastText, setToastText] = useState('');
   const inspectorRef = useRef(null);
+
+  useEffect(() => {
+    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  const toggleFullscreen = useCallback(() => {
+    try {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.();
+      } else {
+        document.exitFullscreen?.();
+      }
+    } catch {
+      // Ignore if browser blocks fullscreen API
+    }
+  }, []);
 
   useEffect(() => {
     if (!tvMode) return;
@@ -63,14 +100,14 @@ export default function App() {
     tick();
     const id = setInterval(tick, 1000);
     const onKey = (e) => {
-      if (e.key === 'Escape') setTvMode(false);
+      if (e.key === 'Escape' && !isTvGateway) setTvMode(false);
     };
     window.addEventListener('keydown', onKey);
     return () => {
       clearInterval(id);
       window.removeEventListener('keydown', onKey);
     };
-  }, [tvMode]);
+  }, [tvMode, isTvGateway]);
 
   const handleSelectBay = useCallback((posId) => {
     setSelectedId(posId);
@@ -204,25 +241,47 @@ export default function App() {
   }, [writeback, t]);
 
   return (
-    <div className="min-h-screen bg-[#eef2f6] text-slate-900 flex flex-col">
+    <div
+      className={[
+        'bg-[#eef2f6] text-slate-900 flex flex-col',
+        tvMode ? 'min-h-screen lg:h-screen lg:overflow-hidden' : 'min-h-screen',
+      ].join(' ')}
+    >
       {/* Obsidian-Navy Metallic Command Header with Specular Cyan Accent */}
-      <header className="sticky top-0 z-30 bg-gradient-to-r from-[#061325] via-[#0b2240] to-[#0b3558] text-white shadow-md">
-        <div className="mx-auto flex max-w-[1480px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3.5">
-            <div className="rounded-xl bg-white px-2.5 py-1.5 shadow-sm ring-1 ring-white/40">
+      <header className="sticky top-0 z-30 shrink-0 bg-gradient-to-r from-[#061325] via-[#0b2240] to-[#0b3558] text-white shadow-md">
+        <div
+          className={[
+            'mx-auto flex flex-wrap items-center justify-between gap-2.5',
+            tvMode ? 'w-full max-w-none px-4 py-1.5' : 'max-w-[1480px] px-4 py-3 sm:px-6',
+          ].join(' ')}
+        >
+          <div className="flex items-center gap-3">
+            <div
+              className={[
+                'rounded-xl bg-white shadow-sm ring-1 ring-white/40',
+                tvMode ? 'px-2 py-1' : 'px-2.5 py-1.5',
+              ].join(' ')}
+            >
               <img
                 src={bendixLogo}
-                width="58"
-                height="35"
+                width={tvMode ? '46' : '58'}
+                height={tvMode ? '28' : '35'}
                 alt="Bendix"
                 className="block shrink-0"
               />
             </div>
             <div>
-              <h1 className="text-base sm:text-lg font-bold leading-tight text-white tracking-tight">
+              <h1
+                className={[
+                  'font-bold leading-tight text-white tracking-tight',
+                  tvMode ? 'text-base' : 'text-base sm:text-lg',
+                ].join(' ')}
+              >
                 {t.appTitle}
               </h1>
-              <p className="text-xs font-medium text-sky-200/90">{t.appSubtitle}</p>
+              {!tvMode && (
+                <p className="text-xs font-medium text-sky-200/90">{t.appSubtitle}</p>
+              )}
             </div>
           </div>
 
@@ -237,11 +296,26 @@ export default function App() {
                 </span>
                 <button
                   type="button"
-                  onClick={() => setTvMode(false)}
-                  className="min-h-[40px] rounded-lg bg-rose-600 px-3.5 text-xs sm:text-sm font-semibold text-white hover:bg-rose-500 active:scale-95 transition-all"
+                  onClick={toggleFullscreen}
+                  className="min-h-[40px] rounded-lg border border-sky-400/40 bg-[#0078a8]/90 px-3.5 text-xs sm:text-sm font-semibold text-white hover:bg-[#0089c4] active:scale-95 transition-all"
                 >
-                  {t.exitTvModeBtn}
+                  {isFullscreen
+                    ? lang === 'th'
+                      ? 'ออกจากเต็มจอ'
+                      : 'Exit Fullscreen'
+                    : lang === 'th'
+                      ? 'ขยายเต็มจอ'
+                      : 'Fullscreen'}
                 </button>
+                {!isTvGateway && (
+                  <button
+                    type="button"
+                    onClick={() => setTvMode(false)}
+                    className="min-h-[40px] rounded-lg bg-rose-600 px-3.5 text-xs sm:text-sm font-semibold text-white hover:bg-rose-500 active:scale-95 transition-all"
+                  >
+                    {t.exitTvModeBtn}
+                  </button>
+                )}
               </>
             ) : (
               <>
@@ -358,7 +432,14 @@ export default function App() {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto w-full max-w-[1480px] flex-1 px-4 py-6 sm:px-6 space-y-6">
+      <main
+        className={[
+          'mx-auto w-full flex-1',
+          tvMode
+            ? 'max-w-none min-h-0 flex flex-col gap-2.5 px-3.5 py-2.5'
+            : 'max-w-[1480px] px-4 py-6 sm:px-6 space-y-6',
+        ].join(' ')}
+      >
         {loading ? (
           <div
             role="status"
@@ -415,6 +496,7 @@ export default function App() {
                 finishing={finishing}
                 onLocatePosition={(posId) => setSelectedId(posId)}
                 horizontal
+                compactTv
                 t={t}
               />
             ) : (
