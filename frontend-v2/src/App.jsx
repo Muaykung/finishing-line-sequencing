@@ -16,6 +16,7 @@ import FindModelModal from './components/FindModelModal';
 import ReviewRecordsModal from './components/ReviewRecordsModal';
 import LiveStartModal from './components/LiveStartModal';
 import AnalyticsModal from './components/AnalyticsModal';
+import PrioritySettingsModal from './components/PrioritySettingsModal';
 
 export default function App() {
   const isTvGateway = useMemo(() => {
@@ -54,6 +55,7 @@ export default function App() {
   const [reviewsOpen, setReviewsOpen] = useState(false);
   const [liveStartOpen, setLiveStartOpen] = useState(false);
   const [analyticsOpen, setAnalyticsOpen] = useState(false);
+  const [prioritySettingsOpen, setPrioritySettingsOpen] = useState(false);
   const [tvMode, setTvMode] = useState(() => {
     try {
       return isTvGateway || new URLSearchParams(window.location.search).get('tv') === '1';
@@ -334,6 +336,14 @@ export default function App() {
 
                 <button
                   type="button"
+                  onClick={() => setPrioritySettingsOpen(true)}
+                  className="min-h-[40px] rounded-lg border border-sky-400/40 bg-[#006f91]/90 px-3.5 text-xs sm:text-sm font-semibold text-white hover:bg-[#0082ab] active:scale-95 transition-all"
+                >
+                  {t.prioritySettingsBtn}
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => setAnalyticsOpen(true)}
                   className="min-h-[40px] rounded-lg border border-white/15 bg-white/10 px-3.5 text-xs sm:text-sm font-semibold text-white backdrop-blur-xs hover:bg-white/20 active:scale-95 transition-all"
                 >
@@ -591,6 +601,17 @@ export default function App() {
         onClose={() => setAnalyticsOpen(false)}
         positions={parking?.positions || []}
         onSelectBay={handleSelectBay}
+        lang={lang}
+        t={t}
+      />
+
+      <PrioritySettingsModal
+        open={prioritySettingsOpen}
+        onClose={() => {
+          setPrioritySettingsOpen(false);
+          loadAll(false, true);
+        }}
+        finishing={finishing}
         lang={lang}
         t={t}
       />
