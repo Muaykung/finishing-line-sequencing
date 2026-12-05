@@ -1,5 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { fetchSpaceHistory, submitInitialCheck } from '../api/trolleyApi';
+import {
+  fetchSpaceHistory,
+  generateRequestId,
+  retryWriteColumnM,
+  submitInitialCheck,
+  supervisorReleaseBay,
+} from '../api/trolleyApi';
 import { formatBangkokTime, formatWaitDuration, getWaitHours } from '../i18n';
 
 const NAMEPLATE_MAP = {
@@ -43,8 +49,36 @@ export default function SpaceInspector({ position, lang, t, onCheckSaved }) {
   const [physicalConfirmed, setPhysicalConfirmed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formMessage, setFormMessage] = useState({ type: '', text: '' });
+  const [supervisorAction, setSupervisorAction] = useState(null); // 'retry-m' | 'release' | null
+  const [supName, setSupName] = useState('');
+  const [supReason, setSupReason] = useState('');
+  const [supSubmitting, setSupSubmitting] = useState(false);
   const checkFormRef = useRef(null);
   const historyRef = useRef(null);
+  const supervisorFormRef = useRef(null);
+
+  useEffect(() => {
+    if (!supervisorAction) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const timer = setTimeout(() => {
+      const formEl = supervisorFormRef.current;
+      if (!formEl) return;
+      const rect = formEl.getBoundingClientRect();
+      const targetTop = window.scrollY + rect.bottom - window.innerHeight + 36;
+      if (targetTop > window.scrollY) {
+        window.scrollTo({
+          top: targetTop,
+          behavior: reduced ? 'auto' : 'smooth',
+        });
+      } else {
+        formEl.scrollIntoView({
+          behavior: reduced ? 'auto' : 'smooth',
+          block: 'center',
+        });
+      }
+    }, 60);
+    return () => clearTimeout(timer);
+  }, [supervisorAction]);
 
   useEffect(() => {
     if (!showCheckForm || !checkFormRef.current) return;
@@ -70,6 +104,7 @@ export default function SpaceInspector({ position, lang, t, onCheckSaved }) {
     setHistoryItems([]);
     setHistoryError('');
     setFormMessage({ type: '', text: '' });
+    setSupervisorAction(null);
     setCheckStatus('available');
     setPhysicalConfirmed(false);
   }, [position?.id]);
@@ -150,6 +185,44 @@ export default function SpaceInspector({ position, lang, t, onCheckSaved }) {
       setFormMessage({ type: 'error', text: err.message });
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleOpenSupervisorAction = (kind) => {
+    if (supervisorAction === kind) {
+      setSupervisorAction(null);
+      return;
+    }
+    setSupervisorAction(kind);
+    setSupReason(kind === 'retry-m' ? t.retryWriteMDefaultReason : t.releaseDefaultReason);
+    setFormMessage({ type: '', text: '' });
+  };
+
+  const handleSubmitSupervisorAction = async (e) => {
+    e.preventDefault();
+    if (!supervisorAction) return;
+    setSupSubmitting(true);
+    setFormMessage({ type: '', text: '' });
+    try {
+      const payload = {
+        expectedVersion: position.version,
+        requestId: generateRequestId(),
+        reportedBy: supName.trim(),
+        reason: supReason.trim(),
+      };
+      if (supervisorAction === 'retry-m') {
+        await retryWriteColumnM(position.id, payload);
+        setFormMessage({ type: 'success', text: t.retryWriteMOk });
+      } else {
+        await supervisorReleaseBay(position.id, payload);
+        setFormMessage({ type: 'success', text: t.supervisorReleaseOk });
+      }
+      setSupervisorAction(null);
+      await onCheckSaved();
+    } catch (err) {
+      setFormMessage({ type: 'error', text: err.message });
+    } finally {
+      setSupSubmitting(false);
     }
   };
 
@@ -330,6 +403,123 @@ export default function SpaceInspector({ position, lang, t, onCheckSaved }) {
             </dd>
           </div>
         </dl>
+
+        {/* Supervisor Resolution Actions (for reserved / occupied / M-review bays) */}
+        {(position.status === 'reserved' || position.status === 'occupied') && (
+          <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-slate-700">
+                {t.supervisorActionsTitle}
+                {instruction?.status === 'review' && instruction.reason && (
+                  <span className="ml-2 rounded bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-800">
+                    {instruction.reason}
+                  </span>
+                )}
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {instruction?.status === 'review' && (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenSupervisorAction('retry-m')}
+                    className={[
+                      'min-h-[38px] rounded-lg px-3.5 text-xs font-bold transition-all active:scale-95',
+                      supervisorAction === 'retry-m'
+                        ? 'bg-emerald-800 text-white'
+                        : 'bg-emerald-700 text-white hover:bg-emerald-800',
+                    ].join(' ')}
+                  >
+                    {t.retryWriteMBtn}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => handleOpenSupervisorAction('release')}
+                  className={[
+                    'min-h-[38px] rounded-lg border px-3.5 text-xs font-bold transition-all active:scale-95',
+                    supervisorAction === 'release'
+                      ? 'border-rose-700 bg-rose-700 text-white'
+                      : 'border-rose-300 bg-white text-rose-800 hover:bg-rose-50',
+                  ].join(' ')}
+                >
+                  {t.supervisorReleaseBtn}
+                </button>
+              </div>
+            </div>
+
+            {supervisorAction && (
+              <form
+                ref={supervisorFormRef}
+                onSubmit={handleSubmitSupervisorAction}
+                className="scroll-mb-6 rounded-xl border border-slate-300 bg-white p-3.5 space-y-3"
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label
+                      htmlFor="sup-name"
+                      className="block text-xs font-bold text-slate-700 mb-1"
+                    >
+                      {t.supervisorNameLabel}
+                    </label>
+                    <input
+                      id="sup-name"
+                      type="text"
+                      required
+                      minLength={2}
+                      maxLength={80}
+                      value={supName}
+                      onChange={(e) => setSupName(e.target.value)}
+                      placeholder={t.staffPlaceholder}
+                      className="w-full min-h-[40px] rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#0099d6] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="sup-reason"
+                      className="block text-xs font-bold text-slate-700 mb-1"
+                    >
+                      {t.supervisorReasonLabel}
+                    </label>
+                    <input
+                      id="sup-reason"
+                      type="text"
+                      required
+                      minLength={5}
+                      maxLength={1000}
+                      value={supReason}
+                      onChange={(e) => setSupReason(e.target.value)}
+                      className="w-full min-h-[40px] rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#0099d6] focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSupervisorAction(null)}
+                    className="min-h-[38px] rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    {t.closeFormBtn}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={supSubmitting}
+                    className={[
+                      'min-h-[38px] rounded-lg px-4 text-xs font-bold text-white disabled:opacity-60 transition-colors',
+                      supervisorAction === 'retry-m'
+                        ? 'bg-emerald-700 hover:bg-emerald-800'
+                        : 'bg-rose-700 hover:bg-rose-800',
+                    ].join(' ')}
+                  >
+                    {supSubmitting
+                      ? t.savingCheck
+                      : supervisorAction === 'retry-m'
+                      ? t.confirmRetryWriteMBtn
+                      : t.confirmReleaseBtn}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        )}
 
         {/* Inline Physical Check Form */}
         {showCheckForm && canInitialCheck && (

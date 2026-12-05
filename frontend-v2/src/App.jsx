@@ -66,6 +66,8 @@ export default function App() {
   const [clockText, setClockText] = useState('');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [toastText, setToastText] = useState('');
+  const [stableExcelBlocked, setStableExcelBlocked] = useState(false);
+  const blockedStreakRef = useRef(0);
   const inspectorRef = useRef(null);
 
   useEffect(() => {
@@ -144,6 +146,18 @@ export default function App() {
         }
         setParking(parkingData);
         setWriteback(writebackData);
+        if (writebackData?.enabled && writebackData?.access === 'available') {
+          blockedStreakRef.current = 0;
+          setStableExcelBlocked(false);
+        } else if (writebackData?.enabled && writebackData?.access !== 'available') {
+          blockedStreakRef.current = isInitial ? 2 : blockedStreakRef.current + 1;
+          if (blockedStreakRef.current >= 2) {
+            setStableExcelBlocked(true);
+          }
+        } else {
+          blockedStreakRef.current = 0;
+          setStableExcelBlocked(false);
+        }
         setFinishing(finishingData);
         setError('');
         if (isManual) {
@@ -221,14 +235,14 @@ export default function App() {
         dot: 'bg-slate-400',
       };
     }
-    if (writeback.enabled && writeback.access === 'available') {
+    if (writeback.enabled && (writeback.access === 'available' || !stableExcelBlocked)) {
       return {
         text: t.excelReady,
         tone: 'bg-emerald-950/80 text-emerald-200 border-emerald-700',
         dot: 'bg-emerald-400',
       };
     }
-    if (writeback.enabled && writeback.access !== 'available') {
+    if (writeback.enabled && writeback.access !== 'available' && stableExcelBlocked) {
       return {
         text: t.excelBlocked,
         tone: 'bg-amber-950/80 text-amber-200 border-amber-700',

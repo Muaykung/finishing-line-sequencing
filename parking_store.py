@@ -168,6 +168,58 @@ class ParkingStore:
             audit=db.execute("INSERT INTO dbo.ParkingAudit (PositionId,LoadId,Action,PositionVersion,Reason,ReportedBy,ServiceAccount,RequestId,BeforeState,AfterState) OUTPUT INSERTED.AuditId VALUES (?,?,'initial-confirmed',?,?,?,?,?,?,?)",position,load_id,version,value['reason'],value['reportedBy'],getpass.getuser(),value['requestId'],json.dumps(before,ensure_ascii=False),json.dumps(after,ensure_ascii=False)).fetchone()[0]
         return {'positionId':position,'version':version,'auditId':audit,'storage':'sqlserver'}
 
+    def retry_write_m(self,position,payload):
+        value=validate_supervisor_action(position,payload)
+        with connect(self.database) as db:
+            result=db.execute("DECLARE @r int; EXEC @r=sys.sp_getapplock @Resource='TrolleyParkingInitialCheck',@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=10000; SELECT @r;").fetchone()[0]
+            if result<0:raise RuntimeError('Parking service is busy')
+            old=db.execute('SELECT PositionId,AfterState,AuditId,PositionVersion FROM dbo.ParkingAudit WHERE RequestId=?',value['requestId']).fetchone()
+            if old:
+                saved=json.loads(old[1])
+                if old[0]!=position or saved.get('supervisorRequest')!=value:raise ValueError('Request ID reused with different details')
+                return {'positionId':position,'version':old[3],'auditId':old[2],'row':saved.get('row'),'excelWriteState':'pending','storage':'sqlserver'}
+            row=db.execute('SELECT State,Version FROM dbo.ParkingPositions WITH (UPDLOCK,HOLDLOCK) WHERE PositionId=?',position).fetchone()
+            active=db.execute("SELECT CONVERT(varchar(36),a.AssignmentId),CONVERT(varchar(36),a.LoadId),a.State,w.State,w.RowNumber,w.LastError FROM dbo.ParkingAssignments a WITH (UPDLOCK,HOLDLOCK) JOIN dbo.ExcelPositionWrites w WITH (UPDLOCK,HOLDLOCK) ON w.AssignmentId=a.AssignmentId WHERE a.PositionId=? AND a.EndedAt IS NULL",position).fetchone()
+            if not row or row[1]!=value['expectedVersion'] or row[0]!='reserved' or not active or active[3]!='review':
+                raise Conflict('This space is not currently in Column M review state, or its version changed. Refresh and check again.')
+            assignment_id,load_id,assign_state,write_state,excel_row,last_err=active
+            db.execute("UPDATE dbo.ExcelPositionWrites SET State='pending',LastError=NULL,Attempts=0 WHERE AssignmentId=?",assignment_id)
+            version=row[1]+1
+            db.execute('UPDATE dbo.ParkingPositions SET Version=?,UpdatedAt=SYSUTCDATETIME() WHERE PositionId=?',version,position)
+            before={'status':row[0],'version':row[1],'assignmentId':assignment_id.lower(),'excelWriteState':write_state,'lastError':last_err}
+            after={'status':row[0],'version':version,'assignmentId':assignment_id.lower(),'excelWriteState':'pending','row':excel_row,'retryWriteM':True,'supervisorRequest':value}
+            audit=db.execute("INSERT INTO dbo.ParkingAudit (PositionId,LoadId,Action,PositionVersion,Reason,ReportedBy,ServiceAccount,RequestId,BeforeState,AfterState) OUTPUT INSERTED.AuditId VALUES (?,?,'reserved',?,?,?,?,?,?,?)",position,load_id,version,value['reason'],value['reportedBy'],getpass.getuser(),value['requestId'],json.dumps(before,ensure_ascii=False),json.dumps(after,ensure_ascii=False)).fetchone()[0]
+        return {'positionId':position,'version':version,'auditId':audit,'row':excel_row,'excelWriteState':'pending','storage':'sqlserver'}
+
+    def supervisor_release(self,position,payload):
+        value=validate_supervisor_action(position,payload)
+        with connect(self.database) as db:
+            result=db.execute("DECLARE @r int; EXEC @r=sys.sp_getapplock @Resource='TrolleyParkingInitialCheck',@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=10000; SELECT @r;").fetchone()[0]
+            if result<0:raise RuntimeError('Parking service is busy')
+            old=db.execute('SELECT PositionId,AfterState,AuditId,PositionVersion FROM dbo.ParkingAudit WHERE RequestId=?',value['requestId']).fetchone()
+            if old:
+                saved=json.loads(old[1])
+                if old[0]!=position or saved.get('supervisorRequest')!=value:raise ValueError('Request ID reused with different details')
+                return {'positionId':position,'version':old[3],'auditId':old[2],'status':'available','storage':'sqlserver'}
+            row=db.execute('SELECT State,Version FROM dbo.ParkingPositions WITH (UPDLOCK,HOLDLOCK) WHERE PositionId=?',position).fetchone()
+            active=db.execute("SELECT CONVERT(varchar(36),AssignmentId),CONVERT(varchar(36),LoadId),State FROM dbo.ParkingAssignments WITH (UPDLOCK,HOLDLOCK) WHERE PositionId=? AND EndedAt IS NULL",position).fetchone()
+            if not row or row[1]!=value['expectedVersion'] or row[0] not in ('reserved','occupied') or not active:
+                raise Conflict('This space has no active assignment or its version changed. Refresh and check again.')
+            assignment_id,load_id,assign_state=active
+            db.execute("UPDATE dbo.ParkingAssignments SET State='released',EndedAt=SYSUTCDATETIME() WHERE AssignmentId=?",assignment_id)
+            db.execute("UPDATE dbo.PlacementClaims SET State='released',ClosedAt=SYSUTCDATETIME() WHERE AssignmentId=? AND ClosedAt IS NULL",assignment_id)
+            version=row[1]+1
+            db.execute("UPDATE dbo.ParkingPositions SET State='available',Version=?,UpdatedAt=SYSUTCDATETIME(),LastConfirmedAt=SYSUTCDATETIME() WHERE PositionId=?",version,position)
+            before={'status':row[0],'version':row[1],'assignmentId':assignment_id.lower(),'assignmentState':assign_state}
+            after={'status':'available','version':version,'assignmentId':assignment_id.lower(),'automatic':False,'supervisorRelease':True,'supervisorRequest':value}
+            audit=db.execute("INSERT INTO dbo.ParkingAudit (PositionId,LoadId,Action,PositionVersion,Reason,ReportedBy,ServiceAccount,RequestId,BeforeState,AfterState) OUTPUT INSERTED.AuditId VALUES (?,?,'released',?,?,?,?,?,?,?)",position,load_id,version,value['reason'],value['reportedBy'],getpass.getuser(),value['requestId'],json.dumps(before,ensure_ascii=False),json.dumps(after,ensure_ascii=False)).fetchone()[0]
+        return {'positionId':position,'version':version,'auditId':audit,'status':'available','storage':'sqlserver'}
+
+def validate_supervisor_action(position,payload):
+    if not valid_position(position) or not isinstance(payload,dict) or set(payload)!={'expectedVersion','requestId','reportedBy','reason'}:raise ValueError('Invalid supervisor action')
+    meta=validate_initial(position,{**payload,'status':'available','load':None})
+    return {k:meta[k] for k in ('expectedVersion','requestId','reportedBy','reason')}
+
 def validate_initial(position,payload):
     if not valid_position(position) or not isinstance(payload,dict) or set(payload)!={'expectedVersion','requestId','status','reportedBy','reason','load'}:raise ValueError('Invalid initial check')
     version=payload['expectedVersion']

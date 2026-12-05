@@ -52,6 +52,20 @@ export function submitInitialCheck(positionId, payload) {
   });
 }
 
+export function retryWriteColumnM(positionId, payload) {
+  return requestJson(`/api/parking/${encodeURIComponent(positionId)}/retry-write-m`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function supervisorReleaseBay(positionId, payload) {
+  return requestJson(`/api/parking/${encodeURIComponent(positionId)}/supervisor-release`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
 export function fetchIncomingScans() {
   return requestJson('/api/incoming');
 }
