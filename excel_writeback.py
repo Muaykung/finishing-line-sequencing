@@ -147,14 +147,14 @@ class ExcelWriteback:
   with tempfile.TemporaryDirectory(prefix='trolley-excel-writer-') as temporary:
    receipt=Path(temporary)/'owned-process.json'
    try:
-    result=subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-STA','-ExecutionPolicy','Bypass','-File',str(ROOT/'write_excel_position.ps1')],input=json.dumps({**job,'processReceipt':str(receipt)},ensure_ascii=True),encoding='utf-8',capture_output=True,timeout=90)
+    result=subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-STA','-ExecutionPolicy','Bypass','-File',str(ROOT/'write_excel_position.ps1')],input=json.dumps({**job,'processReceipt':str(receipt)},ensure_ascii=True),encoding='utf-8',capture_output=True,timeout=90,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
    except subprocess.TimeoutExpired as error:
     raise RuntimeError('Native Excel writer timed out') from error
    finally:
     # Quit can return while an Office/COM reference still holds this owned
     # instance and its workbook lock. Reap it on normal completion as well
     # as timeout, and finish cleanup before independent saved-file readback.
-    cleanup=subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',str(ROOT/'stop_excel_writer.ps1'),'-Receipt',str(receipt)],capture_output=True,timeout=15)
+    cleanup=subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',str(ROOT/'stop_excel_writer.ps1'),'-Receipt',str(receipt)],capture_output=True,timeout=15,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
     if cleanup.returncode:raise RuntimeError('Owned Excel cleanup unavailable; retry safely')
   if result.returncode:raise RuntimeError('Native Excel writer unavailable')
   try:outcome=json.loads(result.stdout.strip().lstrip('\ufeff'))
