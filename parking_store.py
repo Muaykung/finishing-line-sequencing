@@ -179,11 +179,22 @@ class ParkingStore:
                 if old[0]!=position or saved.get('supervisorRequest')!=value:raise ValueError('Request ID reused with different details')
                 return {'positionId':position,'version':old[3],'auditId':old[2],'row':saved.get('row'),'excelWriteState':'pending','storage':'sqlserver'}
             row=db.execute('SELECT State,Version FROM dbo.ParkingPositions WITH (UPDLOCK,HOLDLOCK) WHERE PositionId=?',position).fetchone()
-            active=db.execute("SELECT CONVERT(varchar(36),a.AssignmentId),CONVERT(varchar(36),a.LoadId),a.State,w.State,w.RowNumber,w.LastError FROM dbo.ParkingAssignments a WITH (UPDLOCK,HOLDLOCK) JOIN dbo.ExcelPositionWrites w WITH (UPDLOCK,HOLDLOCK) ON w.AssignmentId=a.AssignmentId WHERE a.PositionId=? AND a.EndedAt IS NULL",position).fetchone()
+            active=db.execute("SELECT CONVERT(varchar(36),a.AssignmentId),CONVERT(varchar(36),a.LoadId),a.State,w.State,w.RowNumber,w.LastError,l.WorkOrder,l.MaterialCode FROM dbo.ParkingAssignments a WITH (UPDLOCK,HOLDLOCK) JOIN dbo.ParkingLoads l ON l.LoadId=a.LoadId JOIN dbo.ExcelPositionWrites w WITH (UPDLOCK,HOLDLOCK) ON w.AssignmentId=a.AssignmentId WHERE a.PositionId=? AND a.EndedAt IS NULL",position).fetchone()
             if not row or row[1]!=value['expectedVersion'] or row[0]!='reserved' or not active or active[3]!='review':
                 raise Conflict('This space is not currently in Column M review state, or its version changed. Refresh and check again.')
-            assignment_id,load_id,assign_state,write_state,excel_row,last_err=active
-            db.execute("UPDATE dbo.ExcelPositionWrites SET State='pending',LastError=NULL,Attempts=0 WHERE AssignmentId=?",assignment_id)
+            assignment_id,load_id,assign_state,write_state,excel_row,last_err,load_wo,load_mat=active
+            claim=db.execute("SELECT c.SourceKey,c.RowNumber,r.CurrentEventId,r.Present,r.IsComplete,e.Payload FROM dbo.PlacementClaims c WITH (UPDLOCK,HOLDLOCK) JOIN dbo.ScanSourceRows r ON r.SourceKey=c.SourceKey AND r.RowNumber=c.RowNumber LEFT JOIN dbo.IncomingScanEvents e ON e.EventId=r.CurrentEventId WHERE c.AssignmentId=? AND c.ClosedAt IS NULL",assignment_id).fetchone()
+            if claim and claim[2] and claim[3] and claim[4] and claim[5]:
+                cur_rec=json.loads(claim[5])
+                if cur_rec.get('workOrder')==load_wo and (cur_rec.get('materialCode') or None)==(load_mat or None):
+                    db.execute("UPDATE dbo.ScanSources SET ReviewRequired=0,LastError=NULL WHERE SourceKey=?",claim[0])
+                    db.execute("UPDATE dbo.IncomingScanEvents SET Kind='pending' WHERE EventId=? AND Kind='review'",claim[2])
+                    db.execute("UPDATE dbo.PlacementClaims SET EventId=? WHERE AssignmentId=? AND ClosedAt IS NULL",claim[2],assignment_id)
+                    db.execute("UPDATE dbo.ExcelPositionWrites SET State='pending',SourceRecord=?,LastError=NULL,Attempts=0 WHERE AssignmentId=?",claim[5],assignment_id)
+                else:
+                    raise Conflict('The current Excel row no longer matches this bay Work Order / Material. Release this bay instead.')
+            else:
+                db.execute("UPDATE dbo.ExcelPositionWrites SET State='pending',LastError=NULL,Attempts=0 WHERE AssignmentId=?",assignment_id)
             version=row[1]+1
             db.execute('UPDATE dbo.ParkingPositions SET Version=?,UpdatedAt=SYSUTCDATETIME() WHERE PositionId=?',version,position)
             before={'status':row[0],'version':row[1],'assignmentId':assignment_id.lower(),'excelWriteState':write_state,'lastError':last_err}

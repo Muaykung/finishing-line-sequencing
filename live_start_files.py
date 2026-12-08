@@ -15,6 +15,13 @@ LIMIT = 100 * 1024 * 1024
 
 @contextmanager
 def locked_sources(reader):
+    graph = getattr(reader, 'active_graph_client', lambda: None)()
+    if graph is not None and all(graph.file_spec(p) is not None for p, _ in PROFILES):
+        snapshots = {}
+        for profile, sheet in PROFILES:
+            snapshots[profile] = graph.read_observations(profile, sheet, observations=True)
+        yield snapshots
+        return
     if os.name != 'nt':
         raise RuntimeError('Guarded source snapshots require Windows')
     import msvcrt
@@ -50,12 +57,26 @@ def locked_sources(reader):
         if len(set(identities))!=len(PROFILES):
             raise Conflict('Moulding and Paint must use different source files.')
         snapshots = {}
+        cache = getattr(reader, '_cache', None)
+        cache_lock = getattr(reader, '_cache_lock', None)
         for profile, sheet in PROFILES:
             snapshot_started=datetime.now(timezone.utc).isoformat()
             stream = streams[profile]
             stat = os.fstat(stream.fileno())
             if stat.st_size > LIMIT:
                 raise ValueError('Workbook exceeds the read limit')
+            path = Path(config[profile])
+            cache_slot = (profile, sheet, True)
+            fingerprint = (str(path), stat.st_size, stat.st_mtime_ns)
+            cached_payload = None
+            if cache is not None and cache_lock is not None:
+                with cache_lock:
+                    entry = cache.get(cache_slot)
+                    if entry is not None and entry[0] == fingerprint:
+                        cached_payload = entry[1]
+            if cached_payload is not None:
+                snapshots[profile] = {**cached_payload, 'snapshotStartedAt': snapshot_started, 'fileIdentity': file_identity(config[profile])}
+                continue
             data = stream.read(LIMIT + 1)
             if len(data) != stat.st_size or len(data) > LIMIT:
                 raise OSError('Workbook changed while reading')
@@ -63,8 +84,13 @@ def locked_sources(reader):
                 parsed = reader.parse(data, profile, sheet, observations=True)
             except (BadZipFile, ElementTree.ParseError, KeyError, IndexError) as error:
                 raise ValueError('Saved source workbook is invalid') from error
-            snapshots[profile] = {**parsed, 'sourceId': profile, 'sheet': sheet, 'snapshotStartedAt':snapshot_started,
-                'fileIdentity': file_identity(config[profile]),
-                'sha256': hashlib.sha256(data).hexdigest(),
-                'fileModifiedAt': datetime.fromtimestamp(stat.st_mtime, timezone.utc).isoformat()}
+            sha256 = hashlib.sha256(data).hexdigest()
+            modified = datetime.fromtimestamp(stat.st_mtime, timezone.utc).isoformat()
+            payload = {**parsed, 'sourceId': profile, 'sheet': sheet, 'filename': path.name, 'sha256': sha256,
+                'snapshotStartedAt': snapshot_started, 'readAt': datetime.now(timezone.utc).isoformat(),
+                'fileModifiedAt': modified, 'readOnly': True, 'historicalOnly': True}
+            if cache is not None and cache_lock is not None:
+                with cache_lock:
+                    cache[cache_slot] = (fingerprint, payload)
+            snapshots[profile] = {**payload, 'fileIdentity': file_identity(config[profile])}
         yield snapshots

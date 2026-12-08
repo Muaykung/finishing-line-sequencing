@@ -49,12 +49,32 @@ class ExcelWriteback:
    if not isinstance(path,str) or not Path(path).is_absolute() or Path(path).suffix.lower()!='.xlsx':return None
    return path
   except (OSError,ValueError,TypeError):return None
+ def auto_retry_cleared_m(self):
+  try:
+   value=json.loads(self.settings.read_text(encoding='utf-8-sig'))
+   return isinstance(value,dict) and value.get('autoRetryClearedM') is True
+  except (OSError,ValueError,TypeError):return False
+ def _active_graph(self):
+  getter=getattr(self.reader,'active_graph_client',None)
+  if callable(getter):
+   graph=getter()
+   if graph is not None and graph.file_spec('station1') is not None:return graph
+  return None
+ def _target_identity(self,target):
+  graph=self._active_graph()
+  if graph is not None:return graph.file_identity('station1')
+  return file_identity(target)
  def status(self):
   target=self.configuration();access='disabled' if target is None else 'blocked'
   if target is not None:
    try:
-    if file_identity(self.reader.configuration().get('station1',''))==file_identity(target):
-     with Path(target).open('r+b'):access='available'
+    graph=self._active_graph()
+    if graph is not None:
+     access='available'
+    else:
+     target_path=Path(target)
+     if file_identity(self.reader.configuration().get('station1',''))==file_identity(target) and target_path.is_file() and os.access(target,os.W_OK):
+      access='available'
    except (OSError,ValueError,TypeError):pass
   with connect(self.database) as db:
    counts={r[0]:r[1] for r in db.execute('SELECT State,COUNT(*) FROM dbo.ExcelPositionWrites GROUP BY State')}
@@ -73,9 +93,11 @@ class ExcelWriteback:
    outcome={'status':'pending','reason':'excel-unavailable'}
    try:
     configured=self.reader.configuration().get('station1')
+    target_id=self._target_identity(target)
+    configured_id=target_id if self._active_graph() is not None else (file_identity(configured) if configured else None)
     if row[0].lower() in automatic_ready and not automatic_ready[row[0].lower()]:
      outcome={'status':'pending','reason':'source-unavailable'}
-    elif not configured or file_identity(configured)!=row[3] or file_identity(target)!=row[3]:
+    elif not configured_id or configured_id!=row[3] or target_id!=row[3]:
      outcome={'status':'review','reason':'source-path-changed'}
     else:
      job={'assignmentId':row[0],'path':target,'sheet':'Scan Mould','row':row[2],'position':row[1],'record':json.loads(row[4]),'backupDirectory':str(ROOT/'output'/'excel-backups')}
@@ -112,18 +134,33 @@ class ExcelWriteback:
   try:
    observed={r['row']:r for r in self.reader.read_observations('station1','Scan Mould')['records']}
   except (OSError,ValueError,RuntimeError,TypeError):observed=None
+  target_id=self._target_identity(target)
+  auto_retry_cleared=self.auto_retry_cleared_m()
   for r in rows:
    reason=None;record=json.loads(r[5])
-   if r[4]!=file_identity(target) or r[13]!=r[4]:reason='source-path-changed'
+   if r[4]!=target_id or r[13]!=r[4]:reason='source-path-changed'
    elif r[6]!=r[7] or not r[8] or not r[9] or r[10]!='pending' or r[11] or r[6]<=r[12] or r[16]!='reserved':reason='source-row-changed'
    elif observed is not None:
     current=observed.get(r[3])
     if not current or current.get('sourceCells')!=record.get('sourceCells'):reason='source-row-changed'
-    elif r[1]=='saved' and (current.get('positionCell',{}).get('value')!=r[2] or current.get('positionCell',{}).get('formula') is not None):reason='position-cell-changed'
+    elif r[1]=='saved':
+     pos_cell=current.get('positionCell',{})
+     pos_val=(pos_cell.get('value') or '').strip()
+     pos_formula=pos_cell.get('formula')
+     if pos_val==r[2] and pos_formula is None:
+      ready[r[0].lower()]=bool(r[15] and r[14] is None)
+     elif auto_retry_cleared and pos_val=='' and pos_formula is None:
+      # SharePoint/OneDrive co-save wiped column M back to blank while A..L are unchanged; re-queue safely.
+      db.execute("UPDATE dbo.ExcelPositionWrites SET State='pending',LastError='position-cell-cleared-retry',WrittenAt=NULL WHERE AssignmentId=?",r[0])
+      ready[r[0].lower()]=bool(r[15] and r[14] is None)
+     else:
+      reason='position-cell-changed'
     else:ready[r[0].lower()]=bool(r[15] and r[14] is None)
    if reason:db.execute("UPDATE dbo.ExcelPositionWrites SET State='review',LastError=? WHERE AssignmentId=?",reason,r[0])
   return ready
  def native_write(self,job):
+  graph=self._active_graph()
+  if graph is not None:return graph.write_column_m(job)
   # Installed Excel preserves the original workbook's formulas, links and other sheets.
   from zipfile import ZipFile
   from xml.etree import ElementTree as E

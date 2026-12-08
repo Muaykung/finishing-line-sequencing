@@ -3,7 +3,7 @@
 This is a historical record reader, not a scan-event importer. Reading a row has
 no effect on SQL positions, assignments or availability.
 """
-import hashlib,json,posixpath,re
+import hashlib,json,posixpath,re,threading
 from collections import Counter,deque
 from datetime import datetime,timezone
 from decimal import Decimal,InvalidOperation
@@ -27,7 +27,21 @@ def part_name(target):
  return part
 
 class ExcelRecords:
- def __init__(self,config_path=None):self.config_path=Path(config_path or Path(__file__).resolve().parent/'output'/'excel-sources.json')
+ def __init__(self,config_path=None,graph_client=None):
+  self.config_path=Path(config_path or Path(__file__).resolve().parent/'output'/'excel-sources.json')
+  self._cache={};self._cache_lock=threading.Lock()
+  self._graph_client=graph_client
+ def active_graph_client(self):
+  if self._graph_client is not None:return self._graph_client if self._graph_client.enabled() else None
+  if self.config_path!=Path(__file__).resolve().parent/'output'/'excel-sources.json':return None
+  try:
+   from sharepoint_graph import SharePointGraphClient
+   client=SharePointGraphClient()
+   if client.enabled():
+    self._graph_client=client
+    return client
+  except Exception:pass
+  return None
  def configuration(self):
   if not self.config_path.exists():return {}
   value=json.loads(self.config_path.read_text(encoding='utf-8-sig'))
@@ -46,17 +60,29 @@ class ExcelRecords:
  def read_observations(self,source='station1',sheet='Scan Mould'):return self._read(source,sheet,observations=True)
  def _read(self,source,sheet,observations=False):
   snapshot_started=datetime.now(timezone.utc).isoformat()
+  graph=self.active_graph_client()
+  if graph is not None and graph.file_spec(source) is not None:
+   return graph.read_observations(source,sheet,observations=observations)
   config=self.configuration()
   if source not in config or sheet not in PROFILES[source]['sheets']:raise ValueError('Choose a configured source and sheet')
   path=Path(config[source]);before=path.stat()
   if before.st_size>100*1024*1024:raise ValueError('Workbook exceeds the read limit')
+  cache_slot=(source,sheet,bool(observations))
+  fingerprint=(str(path),before.st_size,before.st_mtime_ns)
+  with self._cache_lock:
+   cached=self._cache.get(cache_slot)
+   if cached is not None and cached[0]==fingerprint:
+    return {**cached[1],'snapshotStartedAt':snapshot_started,'readAt':datetime.now(timezone.utc).isoformat()}
   with path.open('rb') as handle:data=handle.read(100*1024*1024+1)
   if len(data)!=before.st_size:raise OSError('Workbook changed while reading')
   try:result=self.parse(data,source,sheet,observations=observations)
   except (BadZipFile,E.ParseError,KeyError,IndexError) as error:raise ValueError('Saved workbook could not be read') from error
   after=path.stat()
   if (before.st_size,before.st_mtime_ns)!=(after.st_size,after.st_mtime_ns):raise OSError('Workbook changed while reading; retry')
-  return {**result,'sourceId':source,'sheet':sheet,'filename':path.name,'sha256':hashlib.sha256(data).hexdigest(),'snapshotStartedAt':snapshot_started,'readAt':datetime.now(timezone.utc).isoformat(),'fileModifiedAt':stamp(after.st_mtime),'readOnly':True,'historicalOnly':True}
+  payload={**result,'sourceId':source,'sheet':sheet,'filename':path.name,'sha256':hashlib.sha256(data).hexdigest(),'snapshotStartedAt':snapshot_started,'readAt':datetime.now(timezone.utc).isoformat(),'fileModifiedAt':stamp(after.st_mtime),'readOnly':True,'historicalOnly':True}
+  with self._cache_lock:
+   self._cache[cache_slot]=(fingerprint,payload)
+  return payload
  def parse(self,data,source,sheet,observations=False):
   recent=[] if observations else deque(maxlen=100);counts=Counter();invalid=0;total=0
   order_col,material_col,description_col,quantity_col=PROFILES[source]['sheets'][sheet]

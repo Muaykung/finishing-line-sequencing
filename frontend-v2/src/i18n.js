@@ -215,6 +215,9 @@ export const MESSAGES = {
     confirmReleaseBtn: 'ยืนยันคืนช่องว่าง',
     retryWriteMOk: 'ส่งคำสั่งเขียนคอลัมน์ M ใหม่แล้ว ระบบจะเขียนลง Excel ภายใน 10-20 วินาที',
     supervisorReleaseOk: 'คืนช่องจอดเป็น "ว่าง" เรียบร้อยแล้ว (บันทึกประวัติ Audit Log แล้ว)',
+    approveQueueBtn: 'อนุมัติให้นำเข้าคิวอัตโนมัติ',
+    approveQueueOk: 'อนุมัติเรียบร้อยแล้ว ระบบจะจองช่อง/ดำเนินการอัตโนมัติภายใน 10 วินาที',
+    approveQueueNeedFields: 'กรุณากรอกชื่อหัวหน้างาน (2-80 ตัวอักษร) และเหตุผล (อย่างน้อย 5 ตัวอักษร) ก่อนอนุมัติ',
   },
   en: {
     appTitle: 'Finishing line Sequencing',
@@ -432,6 +435,9 @@ export const MESSAGES = {
     confirmReleaseBtn: 'Confirm Release to Available',
     retryWriteMOk: 'Column M write re-queued. Excel will update within 10-20 seconds.',
     supervisorReleaseOk: 'Space released to Available and recorded in SQL audit log.',
+    approveQueueBtn: 'Approve & Queue Automatically',
+    approveQueueOk: 'Approved into automatic queue. Allocation/release will run within 10 seconds.',
+    approveQueueNeedFields: 'Please enter supervisor name (2-80 chars) and reason (5+ chars) before approving.',
   },
 };
 

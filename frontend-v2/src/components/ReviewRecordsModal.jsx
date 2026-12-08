@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  approveReviewItem,
   fetchReviewDetail,
   fetchReviews,
   generateRequestId,
@@ -7,7 +8,7 @@ import {
 } from '../api/trolleyApi';
 import { formatBangkokTime } from '../i18n';
 
-export default function ReviewRecordsModal({ open, onClose, onOpenLiveStart, lang, t }) {
+export default function ReviewRecordsModal({ open, onClose, onOpenLiveStart, onApproved, lang, t }) {
   const [source, setSource] = useState('station1');
   const [scope, setScope] = useState('live');
   const [items, setItems] = useState([]);
@@ -95,6 +96,35 @@ export default function ReviewRecordsModal({ open, onClose, onOpenLiveStart, lan
       setNoteMessage({ type: 'success', text: t.reviewNoteSaved });
       const refreshed = await fetchReviewDetail(detail.eventId);
       setDetail(refreshed);
+    } catch (err) {
+      setNoteMessage({ type: 'error', text: err.message });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleApproveQueue = async () => {
+    if (!detail) return;
+    if (reportedBy.trim().length < 2 || reason.trim().length < 5) {
+      setNoteMessage({ type: 'error', text: t.approveQueueNeedFields });
+      return;
+    }
+    setSaving(true);
+    setNoteMessage({ type: '', text: '' });
+    try {
+      await approveReviewItem(detail.eventId, {
+        expectedEventId: detail.eventId,
+        expectedReviewVersion: detail.reviewVersion,
+        reportedBy: reportedBy.trim(),
+        reason: reason.trim(),
+        requestId: generateRequestId(),
+      });
+      setReason('');
+      setNoteMessage({ type: 'success', text: t.approveQueueOk });
+      const refreshed = await fetchReviewDetail(detail.eventId);
+      setDetail(refreshed);
+      loadList();
+      if (onApproved) onApproved();
     } catch (err) {
       setNoteMessage({ type: 'error', text: err.message });
     } finally {
@@ -340,7 +370,17 @@ export default function ReviewRecordsModal({ open, onClose, onOpenLiveStart, lan
                       className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm"
                     />
                   </div>
-                  <div className="flex justify-end">
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    {detail.kind === 'review' && !detail.historical && (
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={handleApproveQueue}
+                        className="min-h-[42px] rounded-lg bg-emerald-700 px-4 text-sm font-bold text-white hover:bg-emerald-800 disabled:bg-slate-300 transition-colors"
+                      >
+                        {saving ? t.savingCheck : t.approveQueueBtn}
+                      </button>
+                    )}
                     <button
                       type="submit"
                       disabled={saving}

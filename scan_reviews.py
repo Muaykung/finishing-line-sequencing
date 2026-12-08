@@ -101,3 +101,32 @@ class ReviewStore:
    if actual!=version:raise Conflict('Another reviewer added a decision. Close and reopen to read it first.')
    db.execute('INSERT INTO dbo.ScanReviewNotes (EventId,ReviewVersion,Decision,ReportedBy,Reason,ServiceAccount,RequestId,RequestData) VALUES (?,?,?,?,?,?,?,?)',event_id,version+1,value['decision'],value['reportedBy'],value['reason'],getpass.getuser(),value['requestId'],json.dumps(value,ensure_ascii=False))
   return {'storage':'sqlserver','eventId':event_id,'reviewVersion':version+1,'parkingChanged':False}
+
+ def approve(self,event_id,payload):
+  positive(event_id)
+  fields={'expectedEventId','expectedReviewVersion','reportedBy','reason','requestId'}
+  if not isinstance(payload,dict) or set(payload)!=fields:raise ValueError('Invalid approval fields')
+  if type(payload['expectedEventId']) is not int or payload['expectedEventId']!=event_id:raise ValueError('Invalid expected event')
+  version=payload['expectedReviewVersion']
+  if type(version) is not int or not 0<=version<2147483647:raise ValueError('Invalid review version')
+  meta=validate_initial('A1',{'expectedVersion':version,'requestId':payload['requestId'],'reportedBy':payload['reportedBy'],'reason':payload['reason'],'status':'available','load':None})
+  value={**payload,'action':'approve-queue','requestId':meta['requestId'],'reportedBy':meta['reportedBy'],'reason':meta['reason']}
+  with connect(self.database) as db:
+   locks(db)
+   old=db.execute('SELECT EventId,ReviewVersion,RequestData FROM dbo.ScanReviewNotes WHERE RequestId=?',value['requestId']).fetchone()
+   if old:
+    if json.loads(old[2])!=value:raise ValueError('Request ID reused with different approval details')
+    return {'storage':'sqlserver','eventId':old[0],'reviewVersion':old[1],'kind':'pending'}
+   row=db.execute('''SELECT r.CurrentEventId,e.SourceKey,e.RowNumber,e.Kind,r.Present,r.IsComplete,s.EventBoundary
+    FROM dbo.IncomingScanEvents e JOIN dbo.ScanSourceRows r ON r.SourceKey=e.SourceKey AND r.RowNumber=e.RowNumber
+    JOIN dbo.ScanSources s ON s.SourceKey=e.SourceKey WHERE e.EventId=?''',event_id).fetchone()
+   if not row or row[0]!=event_id or row[1] not in ('station1:Scan Mould','paint:PAINT IAM'):
+    raise Conflict('The source row changed. Close and refresh before approving.')
+   if not row[4] or not row[5] or event_id<=row[6] or row[3]!='review':
+    raise Conflict('Only current complete live review rows can be approved into the automatic queue.')
+   actual=db.execute('SELECT COUNT(*) FROM dbo.ScanReviewNotes WHERE EventId=?',event_id).fetchone()[0]
+   if actual!=version:raise Conflict('Another reviewer updated this item. Refresh and review first.')
+   db.execute('INSERT INTO dbo.ScanReviewNotes (EventId,ReviewVersion,Decision,ReportedBy,Reason,ServiceAccount,RequestId,RequestData) VALUES (?,?,?,?,?,?,?,?)',event_id,version+1,'checked',value['reportedBy'],value['reason'],getpass.getuser(),value['requestId'],json.dumps(value,ensure_ascii=False))
+   db.execute('UPDATE dbo.ScanSources SET ReviewRequired=0,LastError=NULL WHERE SourceKey=?',row[1])
+   db.execute("UPDATE dbo.IncomingScanEvents SET Kind='pending' WHERE EventId=?",event_id)
+  return {'storage':'sqlserver','eventId':event_id,'reviewVersion':version+1,'kind':'pending'}

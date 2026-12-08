@@ -12,8 +12,32 @@ if($null -ne $parkingOwned){
   # again between validation and termination.
   $null=$parkingOwned.Handle
   if($parkingOwned.ProcessName -ieq 'EXCEL' -and $parkingOwned.StartTime.ToUniversalTime().Ticks.ToString() -ceq [string]$parkingReceipt.startTicks){
-   $parkingOwned.Kill()
-   if(-not $parkingOwned.WaitForExit(5000)){throw 'Owned Excel process did not exit'}
+   # Allow Excel's Quit() to finish cleanly (and flush OneDrive FileCoAuth handoff)
+   # before forcing termination.
+   if(-not $parkingOwned.WaitForExit(5000)){
+    $parkingOwned.Kill()
+    if(-not $parkingOwned.WaitForExit(5000)){throw 'Owned Excel process did not exit'}
+   }
   }
  } finally {$parkingOwned.Dispose()}
+}
+# Reap any headless helper EXCEL.EXE spawned during this COM writeback
+# (e.g. Office 365 / OneDrive background helpers) without touching visible user Excel windows.
+$receiptTicks=[int64]0
+if([int64]::TryParse([string]$parkingReceipt.startTicks,[ref]$receiptTicks)){
+ $minTicks=$receiptTicks - [TimeSpan]::FromSeconds(5).Ticks
+ foreach($proc in @(Get-Process -Name 'EXCEL' -ErrorAction SilentlyContinue)){
+  try {
+   if($proc.HasExited){continue}
+   if($proc.MainWindowHandle -ne [IntPtr]::Zero -or -not [string]::IsNullOrEmpty($proc.MainWindowTitle)){continue}
+   if($proc.StartTime.ToUniversalTime().Ticks -lt $minTicks){continue}
+   if(-not $proc.WaitForExit(2000)){
+    $proc.Kill()
+    $null=$proc.WaitForExit(3000)
+   }
+  } catch {
+  } finally {
+   try{$proc.Dispose()}catch{}
+  }
+ }
 }

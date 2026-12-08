@@ -598,6 +598,7 @@ export default function App() {
         open={reviewsOpen}
         onClose={() => setReviewsOpen(false)}
         onOpenLiveStart={() => setLiveStartOpen(true)}
+        onApproved={() => loadAll(false)}
         lang={lang}
         t={t}
       />

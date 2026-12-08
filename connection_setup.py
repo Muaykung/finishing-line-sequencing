@@ -105,10 +105,21 @@ def check_connections(root=ROOT):
   writer=json.loads((root/'output/excel-writeback.json').read_text(encoding='utf-8-sig'))
   matched=isinstance(writer,dict) and writer.get('enabled') is True and os.path.samefile(writer.get('station1',''),sources.get('station1',''))
   if matched:
-   with Path(writer['station1']).open('r+b'):pass
-   add('Column M access','pass','App account obtained a write handle; native save still requires the trial')
+   target_path=Path(writer['station1'])
+   if not target_path.is_file() or not os.access(target_path,os.W_OK):raise PermissionError('Write permission missing')
+   add('Column M access','pass','App account has write access without holding a sync lock; native save still requires the trial')
   else:add('Column M access','pending','Writer disabled or source path does not match; use setup to configure deliberately')
- except (OSError,ValueError,TypeError):add('Column M access','fail','App write handle blocked or writer configuration invalid; ask workbook owner/IT')
+ except (OSError,ValueError,TypeError):add('Column M access','fail','App write access blocked or writer configuration invalid; ask workbook owner/IT')
+ if os.name=='nt' and sources:
+  try:
+   import ctypes
+   unpinned=[]
+   for key,p in sources.items():
+    attrs=ctypes.windll.kernel32.GetFileAttributesW(str(p))
+    if attrs!=-1 and (attrs & 0x0400) and not (attrs & 0x00080000):unpinned.append(key)
+   if unpinned:add('SharePoint/OneDrive pin','pending','Unpinned cloud files ('+','.join(unpinned)+'); run check-sharepoint-sync.ps1 -FixPin so files stay Always keep on this device')
+   else:add('SharePoint/OneDrive pin','pass','Configured workbooks are locally pinned or local files')
+  except Exception:pass
  try:
   decision=json.loads((root/'output/connection-decisions.json').read_text(encoding='utf-8-sig'))
   accepted=isinstance(decision,dict) and decision.get('wholeLoadConfirmed') is True

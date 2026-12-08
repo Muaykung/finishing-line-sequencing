@@ -101,6 +101,13 @@ export function saveReviewNote(eventId, payload) {
   });
 }
 
+export function approveReviewItem(eventId, payload) {
+  return requestJson(`/api/reviews/${encodeURIComponent(eventId)}/approve`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
 export function fetchLiveStartPreview() {
   return requestJson('/api/live-start');
 }
