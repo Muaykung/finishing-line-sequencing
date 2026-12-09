@@ -5,6 +5,8 @@ Inactive by default: returns None unless output/sharepoint-graph.json sets
 and column-M conflict checks identical to the local Excel COM adapter while
 eliminating OneDrive Desktop sync lag and file-lock conflicts.
 """
+import argparse
+import base64
 import hashlib
 import json
 import os
@@ -23,12 +25,19 @@ from excel_records import PROFILES
 
 ROOT = Path(__file__).resolve().parent
 DEFAULT_GRAPH_SETTINGS = ROOT / 'output' / 'sharepoint-graph.json'
+DEFAULT_TOKEN_CACHE = ROOT / 'output' / 'sharepoint-graph-token.json'
 GRAPH_BASE = 'https://graph.microsoft.com/v1.0'
+DELEGATED_SCOPE = 'Files.ReadWrite offline_access'
 ALLOWED_M_HEADERS = ('ช่องจอด', 'Parking position', 'ตำแหน่งจอด')
 
 
 def graph_file_identity(drive_id, item_id):
     return hashlib.sha256(f'graph:{drive_id}:{item_id}'.encode('utf-8')).hexdigest()
+
+
+def encode_share_url(share_url):
+    encoded = base64.urlsafe_b64encode(str(share_url).strip().encode('utf-8')).decode('ascii').rstrip('=')
+    return 'u!' + encoded
 
 
 def load_graph_config(settings_path=None):
@@ -41,10 +50,18 @@ def load_graph_config(settings_path=None):
         return None
     if not isinstance(data, dict) or data.get('mode') != 'sharepoint-graph':
         return None
+    flow = data.get('authFlow') or 'client_credentials'
+    if flow not in ('client_credentials', 'delegated'):
+        raise ValueError('Invalid SharePoint Graph authFlow')
+    if flow == 'delegated':
+        if not data.get('clientId'):
+            raise ValueError('Invalid SharePoint Graph configuration: clientId required')
+        data = {**data, 'authFlow': 'delegated', 'tenantId': data.get('tenantId') or 'common', 'files': data.get('files') if isinstance(data.get('files'), dict) else {}}
+        return data
     required = ('tenantId', 'clientId', 'driveId', 'files')
     if any(not data.get(k) for k in required) or not isinstance(data.get('files'), dict):
         raise ValueError('Invalid SharePoint Graph configuration')
-    return data
+    return {**data, 'authFlow': 'client_credentials'}
 
 
 def _default_http(method, url, headers=None, body=None, timeout=30):
@@ -114,8 +131,11 @@ class SharePointGraphClient:
         spec = cfg['files'].get(source)
         if not isinstance(spec, dict) or not spec.get('itemId'):
             return None
+        drive_id = spec.get('driveId') or cfg.get('driveId')
+        if not drive_id:
+            return None
         return {
-            'driveId': spec.get('driveId') or cfg['driveId'],
+            'driveId': drive_id,
             'itemId': spec['itemId'],
             'sheet': spec.get('sheet'),
             'name': spec.get('name') or f'{source}.xlsx',
@@ -127,11 +147,62 @@ class SharePointGraphClient:
             return None
         return graph_file_identity(spec['driveId'], spec['itemId'])
 
+    def _token_cache_path(self, cfg):
+        return Path(cfg.get('tokenCachePath') or DEFAULT_TOKEN_CACHE)
+
+    def _save_delegated_token(self, cfg, access_token, refresh_token, expires_at):
+        cache_path = self._token_cache_path(cfg)
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        cache_path.write_text(
+            json.dumps({'access_token': access_token, 'refresh_token': refresh_token, 'expires_at': expires_at}, indent=2) + '\n',
+            encoding='utf-8',
+        )
+
+    def _delegated_access_token(self, cfg, now):
+        cache_path = self._token_cache_path(cfg)
+        cached = {}
+        if cache_path.exists():
+            try:
+                cached = json.loads(cache_path.read_text(encoding='utf-8-sig'))
+            except (OSError, ValueError, TypeError):
+                cached = {}
+        if cached.get('access_token') and now < float(cached.get('expires_at', 0)) - 60:
+            self._token = cached['access_token']
+            self._token_expires = float(cached['expires_at'])
+            return self._token
+        refresh_token = cached.get('refresh_token')
+        if not refresh_token:
+            raise RuntimeError('Delegated Graph sign-in required; run: python sharepoint_graph.py --login')
+        token_url = f"https://login.microsoftonline.com/{quote(cfg['tenantId'])}/oauth2/v2.0/token"
+        form = urlencode({
+            'client_id': cfg['clientId'],
+            'grant_type': 'refresh_token',
+            'refresh_token': refresh_token,
+            'scope': cfg.get('scope') or DELEGATED_SCOPE,
+        }).encode('utf-8')
+        status, payload = self._http(
+            'POST',
+            token_url,
+            headers={'Content-Type': 'application/x-www-form-urlencoded'},
+            body=form,
+            timeout=15,
+        )
+        if status != 200 or not payload.get('access_token'):
+            raise RuntimeError('Delegated Graph token refresh failed; run: python sharepoint_graph.py --login')
+        expires_at = now + int(payload.get('expires_in', 3600))
+        new_refresh = payload.get('refresh_token') or refresh_token
+        self._token = payload['access_token']
+        self._token_expires = expires_at
+        self._save_delegated_token(cfg, self._token, new_refresh, expires_at)
+        return self._token
+
     def _access_token(self, cfg):
         now = self._clock()
         with self._token_lock:
             if self._token and now < self._token_expires - 60:
                 return self._token
+            if cfg.get('authFlow') == 'delegated':
+                return self._delegated_access_token(cfg, now)
             secret_env = cfg.get('clientSecretEnv') or 'TROLLEY_GRAPH_CLIENT_SECRET'
             secret = os.environ.get(secret_env)
             if not secret:
@@ -155,6 +226,60 @@ class SharePointGraphClient:
             self._token = payload['access_token']
             self._token_expires = now + int(payload.get('expires_in', 3600))
             return self._token
+
+    def device_code_login(self, printer=print, sleeper=time.sleep):
+        cfg = self.config()
+        if not cfg or cfg.get('authFlow') != 'delegated':
+            raise RuntimeError('Set "authFlow": "delegated" in output/sharepoint-graph.json before --login')
+        dc_url = f"https://login.microsoftonline.com/{quote(cfg['tenantId'])}/oauth2/v2.0/devicecode"
+        form = urlencode({'client_id': cfg['clientId'], 'scope': cfg.get('scope') or DELEGATED_SCOPE}).encode('utf-8')
+        status, dc = self._http('POST', dc_url, headers={'Content-Type': 'application/x-www-form-urlencoded'}, body=form, timeout=15)
+        if status != 200 or not dc.get('device_code'):
+            raise RuntimeError(f"Device code request failed: {dc.get('error_description') or dc}")
+        printer(dc.get('message') or f"Open {dc.get('verification_uri')} and enter code: {dc.get('user_code')}")
+        interval = max(2, int(dc.get('interval', 5)))
+        deadline = self._clock() + int(dc.get('expires_in', 900))
+        token_url = f"https://login.microsoftonline.com/{quote(cfg['tenantId'])}/oauth2/v2.0/token"
+        while self._clock() < deadline:
+            sleeper(interval)
+            poll = urlencode({
+                'grant_type': 'urn:ietf:params:oauth:grant-type:device_code',
+                'client_id': cfg['clientId'],
+                'device_code': dc['device_code'],
+            }).encode('utf-8')
+            st, tok = self._http('POST', token_url, headers={'Content-Type': 'application/x-www-form-urlencoded'}, body=poll, timeout=15)
+            if st == 200 and tok.get('access_token'):
+                expires_at = self._clock() + int(tok.get('expires_in', 3600))
+                self._token = tok['access_token']
+                self._token_expires = expires_at
+                self._save_delegated_token(cfg, self._token, tok.get('refresh_token', ''), expires_at)
+                return {'signedIn': True, 'tokenCache': str(self._token_cache_path(cfg))}
+            err = tok.get('error')
+            if err == 'authorization_pending':
+                continue
+            if err == 'slow_down':
+                interval += 5
+                continue
+            raise RuntimeError(f"Device code sign-in failed: {tok.get('error_description') or err}")
+        raise RuntimeError('Device code sign-in timed out')
+
+    def resolve_shared_folder(self, share_url):
+        token_id = encode_share_url(share_url)
+        st, payload = self._graph_json(
+            'GET',
+            f'/shares/{quote(token_id, safe="!")}/driveItem/children?$select=id,name,parentReference,file,folder',
+            timeout=20,
+        )
+        if st != 200:
+            raise OSError(f'Could not list shared folder ({st}): {payload}')
+        results = []
+        for item in payload.get('value', []):
+            name = str(item.get('name') or '')
+            if not name.lower().endswith('.xlsx'):
+                continue
+            drive_id = (item.get('parentReference') or {}).get('driveId') or ''
+            results.append({'name': name, 'driveId': drive_id, 'itemId': item.get('id', '')})
+        return results
 
     def _graph_json(self, method, path, body=None, session_id=None, timeout=30):
         cfg = self.config()
@@ -431,3 +556,37 @@ class SharePointGraphClient:
                 self._graph_json('POST', f'{base}/closeSession', body={}, session_id=session_id, timeout=10)
             except Exception:
                 pass
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description='SharePoint / OneDrive Microsoft Graph Excel helper')
+    parser.add_argument('--login', action='store_true', help='Sign in via Microsoft Device Code Flow (delegated mode)')
+    parser.add_argument('--resolve-share', metavar='URL', help='List .xlsx driveId/itemId inside a 1drv.ms or SharePoint shared folder URL')
+    parser.add_argument('--check', action='store_true', help='Verify Graph token and metadata for configured files')
+    args = parser.parse_args(argv)
+    client = SharePointGraphClient()
+    if args.login:
+        result = client.device_code_login()
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+    if args.resolve_share:
+        items = client.resolve_shared_folder(args.resolve_share)
+        print(json.dumps({'workbooks': items}, ensure_ascii=False, indent=2))
+        return 0
+    if args.check:
+        cfg = client.config()
+        if not cfg:
+            print('SharePoint Graph mode is not enabled in output/sharepoint-graph.json')
+            return 1
+        out = {}
+        for key in cfg.get('files', {}):
+            _, meta = client.item_metadata(key)
+            out[key] = {'name': meta.get('name'), 'lastModifiedDateTime': meta.get('lastModifiedDateTime'), 'size': meta.get('size')}
+        print(json.dumps({'status': 'ok', 'authFlow': cfg.get('authFlow'), 'files': out}, ensure_ascii=False, indent=2))
+        return 0
+    parser.print_help()
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
