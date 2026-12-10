@@ -1,11 +1,14 @@
 """Read explicit Excel routing and join ranked work to recorded cart assignments."""
-import hashlib,io,re,zipfile
+import hashlib,io,re,threading,zipfile
 from collections import defaultdict
 from datetime import datetime,timezone
 from decimal import Decimal,InvalidOperation
 from pathlib import Path
 from xml.etree import ElementTree as E
 from excel_records import TAG,NS,part_name
+
+_ROUTING_LOCK=threading.Lock()
+_ROUTING_CACHE={}
 
 
 def _identifier(cell,pattern):
@@ -21,7 +24,17 @@ def _identifier(cell,pattern):
 
 
 def read_routing(path):
-    try:return _read_routing(path)
+    try:
+        resolved=Path(path);st=resolved.stat()
+        cache_key=(str(resolved),st.st_size,st.st_mtime_ns)
+        with _ROUTING_LOCK:
+            cached=_ROUTING_CACHE.get(cache_key)
+            if cached is not None:return cached
+        result=_read_routing(resolved)
+        with _ROUTING_LOCK:
+            _ROUTING_CACHE.clear()
+            _ROUTING_CACHE[cache_key]=result
+        return result
     except (zipfile.BadZipFile,E.ParseError,KeyError,IndexError,UnicodeError) as error:raise ValueError('Invalid routing workbook') from error
 
 
@@ -54,17 +67,27 @@ def _read_routing(path):
                     values[column]=(kind,value)
                 yield number,values
                 node.clear()
-        material_rows=list(rows('process',{'A','D'}));order_rows=list(rows('CalSheet',{'A','I','AA'}))
+        material_sheet='process' if 'process' in sheets else (next(iter(sheets)) if sheets else None)
+        material_cols={'A','D'} if material_sheet=='process' else {'A','B','C','D'}
+        material_rows=list(rows(material_sheet,material_cols)) if material_sheet else []
+        order_rows=list(rows('CalSheet',{'A','I','AA'}))
     norm=lambda v:re.sub('[^a-z0-9]','',v.lower())
-    if not material_rows or norm(material_rows[0][1].get('A',('',''))[1])!='materialnumber' or norm(material_rows[0][1].get('D',('',''))[1])!='grindingline':raise ValueError('Routing headers do not match')
+    if not material_rows or norm(material_rows[0][1].get('A',('',''))[1])!='materialnumber':raise ValueError('Routing headers do not match')
+    header_row=material_rows[0][1]
+    line_col=None
+    for candidate in ('D','C','B'):
+        if norm(header_row.get(candidate,('',''))[1]) in ('grindingline','line'):
+            line_col=candidate;break
+    if not line_col:raise ValueError('Routing headers do not match')
     grouped=defaultdict(list)
     for row,values in material_rows[1:]:
         material=_identifier(values.get('A',('text','')),'220[0-9]{6}')
-        if material:grouped[material].append((values.get('D',('',''))[1].strip().upper(),row))
+        if material:grouped[material].append((values.get(line_col,('',''))[1].strip().upper(),row))
     materials={}
     for material,entries in grouped.items():
         options={v for v,_ in entries};line=next(iter(options)) if len(options)==1 and options<={'OE','IAM'} else None
-        materials[material]={'line':line,'reason':'material-route' if line else 'common-route' if options=={'COMMON'} else 'line-not-specified' if options=={''} else 'conflicting-route','source':'process!D'+str(entries[0][1])}
+        route_group=line if line else ('COMMON' if options=={'COMMON'} else 'UNKNOWN')
+        materials[material]={'line':line,'routeGroup':route_group,'reason':'material-route' if line else 'common-route' if options=={'COMMON'} else 'line-not-specified' if options=={''} else 'conflicting-route','source':f'{material_sheet}!{line_col}{entries[0][1]}'}
     orders={};grouped=defaultdict(list)
     if order_rows and all(norm(order_rows[0][1].get(col,('',''))[1])==header for col,header in [('A','wo'),('I','sap'),('AA','helper')]):
         for row,values in order_rows[1:]:
@@ -81,16 +104,19 @@ def _read_routing(path):
 
 def _route(routes,wo,material):
     base=routes.get('materials',{}).get(material,{})
+    base_group=base.get('routeGroup') or (base.get('line') if base.get('line') in ('OE','IAM') else ('COMMON' if base.get('reason')=='common-route' else 'UNKNOWN'))
     order=routes.get('orders',{}).get(wo)
     if order:
-        if order.get('materialCode')!=material:return None,'order-material-conflict',None
-        if order.get('line') not in ('OE','IAM'):return None,order.get('reason','conflicting-route'),order.get('source')
-        if base.get('line') in ('OE','IAM') and base['line']!=order['line']:return None,'conflicting-route',None
-        return order['line'],order.get('reason','order-route'),order.get('source')
-    return base.get('line') if base.get('line') in ('OE','IAM') else None,base.get('reason','line-not-specified'),base.get('source')
+        if order.get('materialCode')!=material:return None,'order-material-conflict',None,'UNKNOWN'
+        if order.get('line') not in ('OE','IAM'):return None,order.get('reason','conflicting-route'),order.get('source'),base_group
+        if base.get('line') in ('OE','IAM') and base['line']!=order['line']:return None,'conflicting-route',None,'UNKNOWN'
+        return order['line'],order.get('reason','order-route'),order.get('source'),order['line']
+    if not base:
+        return None,'unknown-material',None,'UNKNOWN'
+    return base.get('line') if base.get('line') in ('OE','IAM') else None,base.get('reason','line-not-specified'),base.get('source'),base_group
 
 
-def build_collection(positions,jobs,routes):
+def build_collection(positions,jobs,routes,default_line=None,common_policy='balance'):
     if not isinstance(jobs,list) or len(jobs)>50 or not isinstance(positions,list) or len(positions)>50:raise ValueError('Collection limit exceeded')
     indexed={};duplicates=set()
     for job in jobs:
@@ -125,9 +151,36 @@ def build_collection(positions,jobs,routes):
         if reason:
             lines=[v for v in (job or {}).get('recordedLines',[]) if v in ('OE','IAM')]
             blocked.append(base|{'reason':reason,'recordedLines':lines});continue
-        line,route_reason,route_source=_route(routes,wo,material)
-        items.append(base|{'line':line,'routingReason':route_reason,'routingSource':route_source,'planRank':job['planRank']})
+        if job.get('forceLine') in ('OE','IAM'):
+            line=job['forceLine'];route_group=line
+            if job.get('recordedLines')==['OE'] and line=='IAM':
+                route_reason='oe-to-iam';route_source='03!COMEC OE'
+            else:
+                route_reason='default-line';route_source='flow'
+        else:
+            line,route_reason,route_source,route_group=_route(routes,wo,material)
+            if assignment.get('targetLine') in ('OE','IAM'):
+                line=assignment['targetLine'];route_reason='manual-line';route_source='floor'
+            elif line not in ('OE','IAM') and route_group not in ('COMMON','UNKNOWN') and default_line in ('OE','IAM'):
+                line=default_line
+                if route_reason not in ('unknown-material','conflicting-route'):
+                    route_reason='default-line'
+                route_source=route_source or 'default'
+        extra={'recordedLines':[v for v in job.get('recordedLines',[]) if v in ('OE','IAM')]} if job.get('recordedLines') else {}
+        items.append(base|{'line':line,'routeGroup':route_group,'routingReason':route_reason,'routingSource':route_source,'planRank':job['planRank']}|extra)
     items.sort(key=lambda item:(item['planRank'],int(item['positionId'][1:]),item['positionId'][0]))
+    oe_count=sum(1 for item in items if item.get('line')=='OE')
+    iam_count=sum(1 for item in items if item.get('line')=='IAM')
+    for item in items:
+        if item.get('line') in ('OE','IAM'):continue
+        if item.get('routeGroup') in ('COMMON','UNKNOWN'):
+            if common_policy in ('OE','IAM'):
+                chosen=common_policy
+            else:
+                chosen='OE' if oe_count<=iam_count else 'IAM'
+            item['line']=chosen
+            if chosen=='OE':oe_count+=1
+            else:iam_count+=1
     for number,item in enumerate(items,1):item['collectionRank']=number
     return {'schema':1,'items':items,'blocked':blocked,'routingStatus':routes.get('status','unavailable'),
         'routingFile':routes.get('file'),'routingSavedAt':routes.get('savedAt')}

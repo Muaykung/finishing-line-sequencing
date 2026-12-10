@@ -47,7 +47,12 @@ def initialize_scan_queue(db):
 def lock(db):
  result=db.execute("DECLARE @r int; EXEC @r=sys.sp_getapplock @Resource='TrolleySavedScans',@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=10000; SELECT @r;").fetchone()[0]
  if result<0:raise RuntimeError('Saved scan observer is busy')
-def fingerprint(value):return hashlib.sha256(json.dumps({k:v for k,v in value.items() if k!='sourceCells'},sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+def _canon_val(v):
+ if isinstance(v,str) and (re.fullmatch(r'-?\d+(?:\.\d+)?[eE][+-]?\d+',v) or re.fullmatch(r'-?\d+\.\d{10,}',v)):
+  try:return f'{float(v):.12g}'
+  except ValueError:return v
+ return v
+def fingerprint(value):return hashlib.sha256(json.dumps({k:_canon_val(v) for k,v in value.items() if k!='sourceCells'},sort_keys=True,ensure_ascii=False).encode()).hexdigest()
 def normalize(records):
  if not isinstance(records,list) or len(records)>300000:raise ValueError('Invalid source records')
  result={}
@@ -118,13 +123,7 @@ class ScanQueue:
    if state[5]==data['sha256']:
     db.execute('UPDATE dbo.ScanSources SET LastReadAt=SYSUTCDATETIME(),LastAttemptAt=SYSUTCDATETIME(),SourceSavedAt=?,LastError=NULL,SnapshotStartedAt=? WHERE SourceKey=?',data['fileModifiedAt'],snapshot_started,self.source);return
    previous={r[0]:r for r in db.execute('SELECT r.RowNumber,r.Fingerprint,r.Origin,r.IsComplete,r.WorkOrder,r.Present,r.CurrentEventId,e.Kind FROM dbo.ScanSourceRows r LEFT JOIN dbo.IncomingScanEvents e ON e.EventId=r.CurrentEventId WHERE r.SourceKey=?',self.source).fetchall()}
-   revision=state[2]+1;review=bool(state[4])
-   # Existing-row edits and gaps/insertions cannot be interpreted as safe appends.
-   for number,old in previous.items():
-    current=rows.get(number)
-    if old[5] and current is None:review=True
-    elif current and (not old[5] or (current[1]!=old[1] and not(can_complete(old,current[0])))):review=True
-   if any(n not in previous and n<=state[3] for n in rows):review=True
+   revision=state[2]+1;source_review=bool(state[4])
    orders={}
    for value,_ in rows.values():orders[value['workOrder']]=orders.get(value['workOrder'],0)+1
    def event(number,value,kind,reason,before):
@@ -136,7 +135,8 @@ class ScanQueue:
     old=previous.get(number);event_id=old[6] if old else None
     changed=old is not None and (old[1]!=sha or not old[5])
     completion=bool(changed and can_complete(old,value))
-    review_existing=bool(old and old[2]=='new' and old[6] and old[6]>state[6] and old[7]=='pending' and (review or orders[value['workOrder']]>1))
+    gap_insert=bool(old is None and number<=state[3])
+    review_existing=bool(old and old[2]=='new' and old[6] and old[6]>state[6] and old[7]=='pending' and (source_review or orders[value['workOrder']]>1))
     if not old or changed or review_existing:
      if review_existing:
       reason='Repeated work order. Confirm whether this is a separate physical load.' if orders[value['workOrder']]>1 else 'Source edits or missing rows require review.'
@@ -145,8 +145,8 @@ class ScanQueue:
       event_id=event(number,value,'review','Existing saved row changed. Check its history before using it.',old[1])
      elif value['complete']:
       duplicate=orders[value['workOrder']]>1
-      kind='review' if review or duplicate else 'pending'
-      reason='Repeated work order. Confirm whether this is a separate physical load.' if duplicate else ('Source edits, missing rows or replacement require review.' if review else 'New completed saved row. Awaiting worker review and placement.')
+      kind='review' if source_review or duplicate or gap_insert else 'pending'
+      reason='Repeated work order. Confirm whether this is a separate physical load.' if duplicate else ('Source edits, missing rows or replacement require review.' if (source_review or gap_insert) else 'New completed saved row. Awaiting worker review and placement.')
       event_id=event(number,value,kind,reason,old[1] if old else None)
      if old:db.execute('UPDATE dbo.ScanSourceRows SET Fingerprint=?,IsComplete=?,WorkOrder=?,Present=1,CurrentEventId=? WHERE SourceKey=? AND RowNumber=?',sha,value['complete'],stored_order(value),event_id,self.source,number)
      else:db.execute("INSERT INTO dbo.ScanSourceRows (SourceKey,RowNumber,Fingerprint,Origin,IsComplete,WorkOrder,CurrentEventId) VALUES (?,?,?,'new',?,?,?)",self.source,number,sha,value['complete'],stored_order(value),event_id)
@@ -154,7 +154,7 @@ class ScanQueue:
     if old[5] and number not in rows:
      event_id=event(number,{'row':number,'workOrder':old[4],'complete':False},'review','Previously observed row is missing. The source requires review.',old[1])
      db.execute('UPDATE dbo.ScanSourceRows SET Present=0,CurrentEventId=? WHERE SourceKey=? AND RowNumber=?',event_id,self.source,number)
-   db.execute('UPDATE dbo.ScanSources SET LastReadAt=SYSUTCDATETIME(),LastAttemptAt=SYSUTCDATETIME(),SourceSavedAt=?,LatestSha=?,Revision=?,HighRow=?,ReviewRequired=?,LastError=NULL,SnapshotStartedAt=? WHERE SourceKey=?',data['fileModifiedAt'],data['sha256'],revision,max(state[3],max(rows,default=0)),review,snapshot_started,self.source)
+   db.execute('UPDATE dbo.ScanSources SET LastReadAt=SYSUTCDATETIME(),LastAttemptAt=SYSUTCDATETIME(),SourceSavedAt=?,LatestSha=?,Revision=?,HighRow=?,ReviewRequired=?,LastError=NULL,SnapshotStartedAt=? WHERE SourceKey=?',data['fileModifiedAt'],data['sha256'],revision,max(state[3],max(rows,default=0)),source_review,snapshot_started,self.source)
  def failure(self,expected_start=UNFENCED):
   with connect(self.database) as db:
    lock(db)

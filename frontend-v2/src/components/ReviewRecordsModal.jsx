@@ -4,6 +4,7 @@ import {
   fetchReviewDetail,
   fetchReviews,
   generateRequestId,
+  resumeScanSource,
   saveReviewNote,
 } from '../api/trolleyApi';
 import { formatBangkokTime } from '../i18n';
@@ -12,6 +13,9 @@ export default function ReviewRecordsModal({ open, onClose, onOpenLiveStart, onA
   const [source, setSource] = useState('station1');
   const [scope, setScope] = useState('live');
   const [items, setItems] = useState([]);
+  const [sourceStatus, setSourceStatus] = useState('monitoring');
+  const [resuming, setResuming] = useState(false);
+  const [resumeBanner, setResumeBanner] = useState({ type: '', text: '' });
   const [loading, setLoading] = useState(false);
   const [refreshedAt, setRefreshedAt] = useState('');
   const [error, setError] = useState('');
@@ -48,6 +52,7 @@ export default function ReviewRecordsModal({ open, onClose, onOpenLiveStart, onA
         }
       }
       setItems(data.items || []);
+      setSourceStatus(data.status || 'monitoring');
       setRefreshedAt(new Date().toISOString());
     } catch (err) {
       setError(err.message);
@@ -132,6 +137,35 @@ export default function ReviewRecordsModal({ open, onClose, onOpenLiveStart, onA
     }
   };
 
+  const handleSafeResume = async () => {
+    const reviewer = reportedBy.trim() || 'Supervisor';
+    const why = reason.trim().length >= 5 ? reason.trim() : 'Supervisor safe resume for untouched slots';
+    setResuming(true);
+    setResumeBanner({ type: '', text: '' });
+    try {
+      const res = await resumeScanSource({
+        source,
+        reportedBy: reviewer,
+        reason: why,
+        requestId: generateRequestId(),
+      });
+      const count = (res.restoredSlots || []).length;
+      setResumeBanner({
+        type: 'success',
+        text:
+          lang === 'th'
+            ? `ปลดล็อกระบบเรียบร้อยแล้ว${count > 0 ? ` (กู้คืนช่องที่ปลอดภัย ${count} ช่อง)` : ''}`
+            : `Source resumed safely${count > 0 ? ` (${count} untouched slots restored)` : ''}`,
+      });
+      await loadList(false);
+      if (onApproved) onApproved();
+    } catch (err) {
+      setResumeBanner({ type: 'error', text: err.message });
+    } finally {
+      setResuming(false);
+    }
+  };
+
   if (!open) return null;
 
   return (
@@ -208,6 +242,22 @@ export default function ReviewRecordsModal({ open, onClose, onOpenLiveStart, onA
               </svg>
               <span>{loading ? t.refreshing : t.refresh}</span>
             </button>
+            <button
+              type="button"
+              disabled={resuming}
+              onClick={handleSafeResume}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-sm font-semibold text-white hover:bg-emerald-500 active:scale-95 disabled:opacity-60 transition-all"
+            >
+              <span>
+                {resuming
+                  ? lang === 'th'
+                    ? 'กำลังปลดล็อก...'
+                    : 'Resuming...'
+                  : lang === 'th'
+                    ? 'ปลดล็อก & กู้คืนช่องปลอดภัย'
+                    : 'Safe Resume'}
+              </span>
+            </button>
             {refreshedAt && !loading && (
               <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 border border-emerald-200 px-2 py-1 text-xs font-semibold text-emerald-800 tabular-nums">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
@@ -227,6 +277,23 @@ export default function ReviewRecordsModal({ open, onClose, onOpenLiveStart, onA
             {t.liveStartBtn}
           </button>
         </div>
+
+        {(sourceStatus === 'review' || resumeBanner.text) && (
+          <div
+            className={`border-b px-5 py-2.5 text-xs font-semibold ${
+              resumeBanner.type === 'error'
+                ? 'border-rose-200 bg-rose-50 text-rose-800'
+                : resumeBanner.type === 'success'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                  : 'border-amber-200 bg-amber-50 text-amber-900'
+            }`}
+          >
+            {resumeBanner.text ||
+              (lang === 'th'
+                ? 'พบรายการที่ต้องตรวจสอบ — เฉพาะแถวที่ถูกแก้ไขจะติดจุดแดง M ส่วนแถวใหม่ยังคงทำงานต่อได้ กดเลือกแถวที่ต้องการแล้วกด "อนุมัติเข้าคิว" หรือกด "ปลดล็อก & กู้คืนช่องปลอดภัย"'
+                : 'Review items present — only edited rows are held; new rows continue automatically. Approve edited rows below or click Safe Resume.')}
+          </div>
+        )}
 
         <div className="flex-1 overflow-y-auto p-5">
           {selectedId && detail ? (

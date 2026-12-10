@@ -75,7 +75,16 @@ class AutomaticAllocation:
                         review_current(db,candidate[0],'Existing queued load needs review: its work order is already parked or complete in PAINT IAM.')
                         continue
                 try:
-                    if not isinstance(record.get('sourceCells'),dict) or set(record['sourceCells'])!=set('ABCDEFGHIJKL') or observed.get(candidate[1],{}).get('sourceCells')!=record['sourceCells']:raise ValueError('Missing or changed row identity')
+                    cur=observed.get(candidate[1],{})
+                    same_core=bool(cur and (
+                        cur.get('sourceCells')==record.get('sourceCells') or (
+                            (cur.get('workOrder') or '')==(record.get('workOrder') or '') and
+                            (cur.get('materialCode') or '')==(record.get('materialCode') or '') and
+                            (cur.get('description') or '')==(record.get('description') or '') and
+                            str(cur.get('quantity') or '')==str(record.get('quantity') or '')
+                        )
+                    ))
+                    if not isinstance(record.get('sourceCells'),dict) or set(record['sourceCells'])!=set('ABCDEFGHIJKL') or not same_core:raise ValueError('Missing or changed row identity')
                     load=validate_initial('A1',{'expectedVersion':0,'requestId':str(uuid.uuid4()),'reportedBy':'Automatic allocation',
                         'reason':'Validate complete saved load before automatic allocation','status':'occupied',
                         'load':{k:record.get(k) for k in ('workOrder','materialCode','description','quantity','unit')}})['load']

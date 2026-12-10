@@ -54,6 +54,11 @@ class ExcelWriteback:
    value=json.loads(self.settings.read_text(encoding='utf-8-sig'))
    return isinstance(value,dict) and value.get('autoRetryClearedM') is True
   except (OSError,ValueError,TypeError):return False
+ def skip_local_excel_write(self):
+  try:
+   value=json.loads(self.settings.read_text(encoding='utf-8-sig'))
+   return isinstance(value,dict) and value.get('skipLocalExcelWrite') is True
+  except (OSError,ValueError,TypeError):return False
  def _active_graph(self):
   getter=getattr(self.reader,'active_graph_client',None)
   if callable(getter):
@@ -136,31 +141,56 @@ class ExcelWriteback:
   except (OSError,ValueError,RuntimeError,TypeError):observed=None
   target_id=self._target_identity(target)
   auto_retry_cleared=self.auto_retry_cleared_m()
+  skip_local=self.skip_local_excel_write()
   for r in rows:
    reason=None;record=json.loads(r[5])
    if r[4]!=target_id or r[13]!=r[4]:reason='source-path-changed'
-   elif r[6]!=r[7] or not r[8] or not r[9] or r[10]!='pending' or r[11] or r[6]<=r[12] or r[16]!='reserved':reason='source-row-changed'
+   elif r[6]!=r[7] or not r[8] or not r[9] or r[10]!='pending' or r[6]<=r[12] or r[16]!='reserved':reason='source-row-changed'
    elif observed is not None:
     current=observed.get(r[3])
-    if not current or current.get('sourceCells')!=record.get('sourceCells'):reason='source-row-changed'
+    same_row=bool(current and (
+     current.get('sourceCells')==record.get('sourceCells') or (
+      (current.get('workOrder') or '')==(record.get('workOrder') or '') and
+      (current.get('materialCode') or '')==(record.get('materialCode') or '') and
+      (current.get('description') or '')==(record.get('description') or '') and
+      str(current.get('quantity') or '')==str(record.get('quantity') or '')
+     )
+    ))
+    if not same_row:reason='source-row-changed'
     elif r[1]=='saved':
-     pos_cell=current.get('positionCell',{})
-     pos_val=(pos_cell.get('value') or '').strip()
-     pos_formula=pos_cell.get('formula')
-     if pos_val==r[2] and pos_formula is None:
-      ready[r[0].lower()]=bool(r[15] and r[14] is None)
-     elif auto_retry_cleared and pos_val=='' and pos_formula is None:
-      # SharePoint/OneDrive co-save wiped column M back to blank while A..L are unchanged; re-queue safely.
-      db.execute("UPDATE dbo.ExcelPositionWrites SET State='pending',LastError='position-cell-cleared-retry',WrittenAt=NULL WHERE AssignmentId=?",r[0])
+     if skip_local:
       ready[r[0].lower()]=bool(r[15] and r[14] is None)
      else:
-      reason='position-cell-changed'
+      pos_cell=current.get('positionCell',{})
+      pos_val=(pos_cell.get('value') or '').strip()
+      pos_formula=pos_cell.get('formula')
+      if pos_val==r[2] and pos_formula is None:
+       ready[r[0].lower()]=bool(r[15] and r[14] is None)
+      elif auto_retry_cleared and pos_val=='' and pos_formula is None:
+       # SharePoint/OneDrive co-save wiped column M back to blank while A..L are unchanged; re-queue safely.
+       db.execute("UPDATE dbo.ExcelPositionWrites SET State='pending',LastError='position-cell-cleared-retry',WrittenAt=NULL WHERE AssignmentId=?",r[0])
+       ready[r[0].lower()]=bool(r[15] and r[14] is None)
+      else:
+       reason='position-cell-changed'
     else:ready[r[0].lower()]=bool(r[15] and r[14] is None)
    if reason:db.execute("UPDATE dbo.ExcelPositionWrites SET State='review',LastError=? WHERE AssignmentId=?",reason,r[0])
   return ready
  def native_write(self,job):
   graph=self._active_graph()
   if graph is not None:return graph.write_column_m(job)
+  if self.skip_local_excel_write():return {'status':'saved','cell':'M'+str(job['row']),'position':job['position']}
+  try:
+   import live_excel_bridge
+   live_out=live_excel_bridge.write_column_m(job)
+   if isinstance(live_out,dict):return live_out
+   if live_excel_bridge.coauthor_mode_enabled():
+    return {'status':'pending','reason':'coauthor-waiting'}
+  except Exception:
+   try:
+    import live_excel_bridge
+    if live_excel_bridge.coauthor_mode_enabled():
+     return {'status':'pending','reason':'coauthor-waiting'}
+   except Exception:pass
   # Installed Excel preserves the original workbook's formulas, links and other sheets.
   from zipfile import ZipFile
   from xml.etree import ElementTree as E

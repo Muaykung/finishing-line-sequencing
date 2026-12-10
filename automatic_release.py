@@ -131,12 +131,23 @@ class AutomaticRelease:
             target=self.writer.reader.configuration().get('station1')
             if not target:return None
             checked=self.writer.reconcile_automatic(db,target)
+            def _same_row(actual, exp_rec):
+                if not actual or not exp_rec:
+                    return False
+                if actual.get('sourceCells') == exp_rec.get('sourceCells') and isinstance(exp_rec.get('sourceCells'), dict):
+                    return True
+                return (
+                    (actual.get('workOrder') or '') == (exp_rec.get('workOrder') or '')
+                    and (actual.get('materialCode') or '') == (exp_rec.get('materialCode') or '')
+                    and (actual.get('description') or '') == (exp_rec.get('description') or '')
+                    and str(actual.get('quantity') or '') == str(exp_rec.get('quantity') or '')
+                )
             for pending in db.execute("""SELECT e.EventId,e.RowNumber,e.Payload FROM dbo.IncomingScanEvents e
               JOIN dbo.ScanSourceRows r ON r.SourceKey=e.SourceKey AND r.RowNumber=e.RowNumber AND r.CurrentEventId=e.EventId
               JOIN dbo.ScanSources s ON s.SourceKey=e.SourceKey WHERE e.SourceKey=? AND e.Kind='pending'
               AND e.EventId>s.EventBoundary AND NOT EXISTS(SELECT 1 FROM dbo.ReleaseUses u WHERE u.SourceKey=e.SourceKey AND u.RowNumber=e.RowNumber)""",PAINT_SOURCE).fetchall():
-                expected=json.loads(pending[2]).get('sourceCells');current=observations.get(pending[1])
-                if not isinstance(expected,dict) or not current or current.get('sourceCells')!=expected:
+                exp_rec=json.loads(pending[2]);current=observations.get(pending[1])
+                if not isinstance(exp_rec.get('sourceCells'),dict) or not _same_row(current,exp_rec):
                     review_current(db,pending[0],'Paint row identity changed or is missing. Automatic release is held for review.')
             if not snapshots_current(source_state(db),snapshots) or not self.ready(db):return None
             incoming={r['row']:r for r in snapshots['station1']['records']}
@@ -144,7 +155,7 @@ class AutomaticRelease:
             for c in candidates:
                 if c['incomingRow'] is not None:
                     actual=incoming.get(c['incomingRow']);expected=c['incomingRecord']
-                    if not actual or not expected or actual.get('sourceCells')!=expected.get('sourceCells'):c['incomingCurrent']=False
+                    if not _same_row(actual,expected):c['incomingCurrent']=False
                 if c['assignmentState']=='reserved' and not checked.get(c['assignmentId'],False):c['incomingCurrent']=False
             self.last_check_ready=True
             events=db.execute("""SELECT TOP(50) e.EventId,e.RowNumber,e.Payload,CONVERT(nvarchar(40),e.RecordedAt,127)
@@ -157,7 +168,7 @@ class AutomaticRelease:
             if not events:return None
             for event in events:
                 record=json.loads(event[2]);current=observations.get(event[1])
-                if not isinstance(record.get('sourceCells'),dict) or not current or current.get('sourceCells')!=record['sourceCells']:
+                if not isinstance(record.get('sourceCells'),dict) or not _same_row(current,record):
                     review_current(db,event[0],'Paint row identity changed or is missing. Automatic release is held for review.')
                     continue
                 proposed=automatic_match(record,event[3],candidates,True)

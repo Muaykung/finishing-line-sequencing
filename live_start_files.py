@@ -22,6 +22,24 @@ def locked_sources(reader):
             snapshots[profile] = graph.read_observations(profile, sheet, observations=True)
         yield snapshots
         return
+    use_coauthor = False
+    cfg = None
+    try:
+        import live_excel_bridge
+        cfg = reader.configuration()
+        if live_excel_bridge.coauthor_mode_enabled() or any(
+            live_excel_bridge.active_coauthor_workbook(cfg.get(p)) is not None for p, _ in PROFILES
+        ):
+            use_coauthor = True
+    except Exception:
+        use_coauthor = False
+    if use_coauthor and cfg:
+        snapshots = {}
+        for profile, sheet in PROFILES:
+            snap = reader.read_observations(profile, sheet)
+            snapshots[profile] = {**snap, 'fileIdentity': file_identity(cfg[profile])}
+        yield snapshots
+        return
     if os.name != 'nt':
         raise RuntimeError('Guarded source snapshots require Windows')
     import msvcrt

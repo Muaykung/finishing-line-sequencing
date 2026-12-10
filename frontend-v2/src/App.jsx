@@ -191,7 +191,7 @@ export default function App() {
     loadAll(true);
     const timer = setInterval(() => {
       loadAll(false);
-    }, 10000);
+    }, 2000);
     return () => clearInterval(timer);
   }, [loadAll]);
 

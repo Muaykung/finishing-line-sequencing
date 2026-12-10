@@ -141,12 +141,14 @@ class RecordHandler(BaseHTTPRequestHandler):
                 if len(parts)==4 and parts[1:3]==['api','reviews']:return self.reply(200,self.server.reviews.detail(int(parts[3]),before))
                 return self.reply(404,{'error':'Not found'})
             if self.command!='POST':return self.reply(405,{'error':'Method not allowed'})
-            if len(parts)!=5 or parts[1:3]!=['api','reviews'] or parts[4] not in ('notes','approve'):return self.reply(404,{'error':'Not found'})
+            is_resume=(url.path=='/api/reviews/resume')
+            if not is_resume and (len(parts)!=5 or parts[1:3]!=['api','reviews'] or parts[4] not in ('notes','approve')):return self.reply(404,{'error':'Not found'})
             if query:raise ValueError('Invalid query')
             if self.headers.get('Content-Type','').split(';')[0]!='application/json':return self.reply(415,{'error':'JSON required'})
             size=int(self.headers.get('Content-Length','0'))
             if not 0<size<=16384:raise ValueError('Invalid request size')
             payload=json.loads(self.rfile.read(size))
+            if is_resume:return self.reply(200,self.server.reviews.resume_source(payload.get('source'),payload,reader=self.server.excel))
             if parts[4]=='approve':return self.reply(200,self.server.reviews.approve(int(parts[3]),payload))
             return self.reply(200,self.server.reviews.save(int(parts[3]),payload))
         except Conflict as error:return self.reply(409,{'error':str(error)})
@@ -240,21 +242,21 @@ def run():
     def observe_finishing_priorities():
         while not stopping.is_set():
             server.finishing.refresh()
-            stopping.wait(20)
+            stopping.wait(3)
     finishing_worker=threading.Thread(target=observe_finishing_priorities,daemon=True)
     finishing_worker.start()
     def observe_saved_scans():
         while not stopping.is_set():
             try:server.incoming.poll(server.excel)
             except (pyodbc.Error,OSError,ValueError,RuntimeError,TypeError):pass
-            stopping.wait(10)
+            stopping.wait(2)
     scan_worker=threading.Thread(target=observe_saved_scans,daemon=True)
     scan_worker.start()
     def observe_paint_scans():
         while not stopping.is_set():
             try:server.releases.queue.poll(server.excel)
             except (pyodbc.Error,OSError,ValueError,RuntimeError,TypeError):pass
-            stopping.wait(10)
+            stopping.wait(2)
     paint_worker=threading.Thread(target=observe_paint_scans,daemon=True)
     paint_worker.start()
     def write_position_instructions():
@@ -269,7 +271,7 @@ def run():
             except (pyodbc.Error,OSError,ValueError,RuntimeError,TypeError):pass
             try:server.excel_writeback.tick()
             except (pyodbc.Error,OSError,ValueError,RuntimeError,TypeError):pass
-            stopping.wait(10)
+            stopping.wait(2)
     excel_worker=threading.Thread(target=write_position_instructions,daemon=True)
     excel_worker.start()
     try:

@@ -117,7 +117,7 @@ class ReviewStore:
    if old:
     if json.loads(old[2])!=value:raise ValueError('Request ID reused with different approval details')
     return {'storage':'sqlserver','eventId':old[0],'reviewVersion':old[1],'kind':'pending'}
-   row=db.execute('''SELECT r.CurrentEventId,e.SourceKey,e.RowNumber,e.Kind,r.Present,r.IsComplete,s.EventBoundary
+   row=db.execute('''SELECT r.CurrentEventId,e.SourceKey,e.RowNumber,e.Kind,r.Present,r.IsComplete,s.EventBoundary,e.Payload
     FROM dbo.IncomingScanEvents e JOIN dbo.ScanSourceRows r ON r.SourceKey=e.SourceKey AND r.RowNumber=e.RowNumber
     JOIN dbo.ScanSources s ON s.SourceKey=e.SourceKey WHERE e.EventId=?''',event_id).fetchone()
    if not row or row[0]!=event_id or row[1] not in ('station1:Scan Mould','paint:PAINT IAM'):
@@ -129,4 +129,49 @@ class ReviewStore:
    db.execute('INSERT INTO dbo.ScanReviewNotes (EventId,ReviewVersion,Decision,ReportedBy,Reason,ServiceAccount,RequestId,RequestData) VALUES (?,?,?,?,?,?,?,?)',event_id,version+1,'checked',value['reportedBy'],value['reason'],getpass.getuser(),value['requestId'],json.dumps(value,ensure_ascii=False))
    db.execute('UPDATE dbo.ScanSources SET ReviewRequired=0,LastError=NULL WHERE SourceKey=?',row[1])
    db.execute("UPDATE dbo.IncomingScanEvents SET Kind='pending' WHERE EventId=?",event_id)
+   # If this approved row is already linked to an active reserved slot, unlock its red M badge cleanly
+   if row[1]=='station1:Scan Mould':
+    claim=db.execute("""SELECT CONVERT(varchar(36),c.AssignmentId),CONVERT(varchar(36),a.LoadId)
+     FROM dbo.PlacementClaims c JOIN dbo.ParkingAssignments a ON a.AssignmentId=c.AssignmentId
+     WHERE c.SourceKey=? AND c.RowNumber=? AND a.State='reserved' AND a.EndedAt IS NULL""",row[1],row[2]).fetchone()
+    if claim:
+     rec=json.loads(row[7])
+     db.execute('UPDATE dbo.PlacementClaims SET EventId=? WHERE AssignmentId=?',event_id,claim[0])
+     db.execute('UPDATE dbo.ParkingLoads SET WorkOrder=?,MaterialCode=?,Description=?,Quantity=? WHERE LoadId=?',rec.get('workOrder',''),rec.get('materialCode',''),rec.get('description'),rec.get('quantity'),claim[1])
+     db.execute("UPDATE dbo.ExcelPositionWrites SET SourceRecord=?,State='pending',LastError=NULL WHERE AssignmentId=?",row[7],claim[0])
   return {'storage':'sqlserver','eventId':event_id,'reviewVersion':version+1,'kind':'pending'}
+
+ def resume_source(self,source,payload,reader=None):
+  if source not in ('station1','paint'):raise ValueError('Invalid source')
+  if not isinstance(payload,dict):raise ValueError('Invalid payload')
+  meta=validate_initial('A1',{'expectedVersion':0,'requestId':payload.get('requestId'),'reportedBy':payload.get('reportedBy'),'reason':payload.get('reason'),'status':'available','load':None})
+  source_key='station1:Scan Mould' if source=='station1' else 'paint:PAINT IAM'
+  sheet='Scan Mould' if source=='station1' else 'PAINT IAM'
+  observed=None
+  if reader is not None:
+   try:observed={r['row']:r for r in reader.read_observations(source,sheet)['records']}
+   except Exception:observed=None
+  restored=[]
+  with connect(self.database) as db:
+   locks(db)
+   db.execute('UPDATE dbo.ScanSources SET ReviewRequired=0,LastError=NULL WHERE SourceKey=?',source_key)
+   if source=='station1':
+    rows=db.execute("""SELECT CONVERT(varchar(36),w.AssignmentId),w.PositionId,w.RowNumber,c.EventId,w.SourceRecord,w.State
+     FROM dbo.ExcelPositionWrites w JOIN dbo.ParkingAssignments a ON a.AssignmentId=w.AssignmentId
+     JOIN dbo.PlacementClaims c ON c.AssignmentId=a.AssignmentId
+     WHERE a.State='reserved' AND a.EndedAt IS NULL AND c.SourceKey=?""",source_key).fetchall()
+    for aid,pos,rnum,ceid,srec,wstate in rows:
+     rec=json.loads(srec)
+     cur=observed.get(rnum) if observed is not None else None
+     same=bool(cur and (
+      (cur.get('workOrder') or '')==(rec.get('workOrder') or '') and
+      (cur.get('materialCode') or '')==(rec.get('materialCode') or '') and
+      (cur.get('description') or '')==(rec.get('description') or '') and
+      str(cur.get('quantity') or '')==str(rec.get('quantity') or '')
+     ))
+     if same:
+      db.execute('UPDATE dbo.ScanSourceRows SET CurrentEventId=?,Present=1 WHERE SourceKey=? AND RowNumber=?',ceid,source_key,rnum)
+      if wstate=='review':
+       db.execute("UPDATE dbo.ExcelPositionWrites SET State='pending',LastError=NULL WHERE AssignmentId=?",aid)
+       restored.append(pos)
+  return {'storage':'sqlserver','source':source,'resumed':True,'restoredSlots':restored,'reportedBy':meta['reportedBy']}

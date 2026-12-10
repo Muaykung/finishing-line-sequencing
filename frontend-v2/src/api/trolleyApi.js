@@ -108,6 +108,13 @@ export function approveReviewItem(eventId, payload) {
   });
 }
 
+export function resumeScanSource(payload) {
+  return requestJson('/api/reviews/resume', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
 export function fetchLiveStartPreview() {
   return requestJson('/api/live-start');
 }

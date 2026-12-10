@@ -3,7 +3,7 @@
 This is a historical record reader, not a scan-event importer. Reading a row has
 no effect on SQL positions, assignments or availability.
 """
-import hashlib,json,posixpath,re,threading
+import ctypes,hashlib,json,os,posixpath,re,threading
 from collections import Counter,deque
 from datetime import datetime,timezone
 from decimal import Decimal,InvalidOperation
@@ -20,6 +20,20 @@ PROFILES={
  'paint':{'label':'Station 2 · Paint','sheets':{'PAINT IAM':('D','E','F','G'),'PAINT OE':('D','E','F','G')}},
  'packing':{'label':'Packing · Reference only','sheets':{'2026':('D','E','F','G')}}
 }
+def _read_bytes_shared(path,limit):
+ try:
+  with path.open('rb') as handle:return handle.read(limit+1)
+ except PermissionError:
+  if os.name!='nt':raise
+  import msvcrt
+  from ctypes import wintypes
+  kernel=ctypes.WinDLL('kernel32',use_last_error=True)
+  kernel.CreateFileW.argtypes=[wintypes.LPCWSTR,wintypes.DWORD,wintypes.DWORD,wintypes.LPVOID,wintypes.DWORD,wintypes.DWORD,wintypes.HANDLE]
+  kernel.CreateFileW.restype=wintypes.HANDLE
+  handle=kernel.CreateFileW(str(path),0x80000000,7,None,3,0x80,None)
+  if handle==ctypes.c_void_p(-1).value:raise PermissionError(f'Cannot read {path.name}')
+  fd=msvcrt.open_osfhandle(handle,os.O_RDONLY)
+  with os.fdopen(fd,'rb') as stream:return stream.read(limit+1)
 def stamp(value):return datetime.fromtimestamp(value,timezone.utc).isoformat()
 def part_name(target):
  part=target.lstrip('/') if target.startswith('/') else posixpath.normpath('xl/'+target)
@@ -72,8 +86,12 @@ class ExcelRecords:
   with self._cache_lock:
    cached=self._cache.get(cache_slot)
    if cached is not None and cached[0]==fingerprint:
-    return {**cached[1],'snapshotStartedAt':snapshot_started,'readAt':datetime.now(timezone.utc).isoformat()}
-  with path.open('rb') as handle:data=handle.read(100*1024*1024+1)
+    base={**cached[1],'snapshotStartedAt':snapshot_started,'readAt':datetime.now(timezone.utc).isoformat()}
+    try:
+     import live_excel_bridge
+     return live_excel_bridge.overlay_live_tail(base,source,sheet,path,observations=observations)
+    except Exception:return base
+  data=_read_bytes_shared(path,100*1024*1024)
   if len(data)!=before.st_size:raise OSError('Workbook changed while reading')
   try:result=self.parse(data,source,sheet,observations=observations)
   except (BadZipFile,E.ParseError,KeyError,IndexError) as error:raise ValueError('Saved workbook could not be read') from error
@@ -82,7 +100,10 @@ class ExcelRecords:
   payload={**result,'sourceId':source,'sheet':sheet,'filename':path.name,'sha256':hashlib.sha256(data).hexdigest(),'snapshotStartedAt':snapshot_started,'readAt':datetime.now(timezone.utc).isoformat(),'fileModifiedAt':stamp(after.st_mtime),'readOnly':True,'historicalOnly':True}
   with self._cache_lock:
    self._cache[cache_slot]=(fingerprint,payload)
-  return payload
+  try:
+   import live_excel_bridge
+   return live_excel_bridge.overlay_live_tail(payload,source,sheet,path,observations=observations)
+  except Exception:return payload
  def parse(self,data,source,sheet,observations=False):
   recent=[] if observations else deque(maxlen=100);counts=Counter();invalid=0;total=0
   order_col,material_col,description_col,quantity_col=PROFILES[source]['sheets'][sheet]

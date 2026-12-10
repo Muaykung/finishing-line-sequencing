@@ -16,6 +16,36 @@ export default function FinishingQueues({
   const oeQueue = allItems.filter((item) => item.line === 'OE');
   const iamQueue = allItems.filter((item) => item.line === 'IAM');
 
+  const renderRouteBadge = (item, compact = false) => {
+    if (item?.routeGroup === 'COMMON' || item?.routingReason === 'common-route') {
+      return (
+        <span
+          className={[
+            'inline-flex items-center rounded border border-indigo-200 bg-indigo-50 font-bold text-indigo-700 shrink-0',
+            compact ? 'px-1.5 py-0.2 text-[10px]' : 'px-1.5 py-0.5 text-[10px]',
+          ].join(' ')}
+          title="ทำได้ทั้ง OE และ IAM (ระบบแบ่งคิวให้อัตโนมัติ)"
+        >
+          Common
+        </span>
+      );
+    }
+    if (item?.routingReason === 'unknown-material') {
+      return (
+        <span
+          className={[
+            'inline-flex items-center rounded border border-amber-200 bg-amber-50 font-bold text-amber-800 shrink-0',
+            compact ? 'px-1.5 py-0.2 text-[10px]' : 'px-1.5 py-0.5 text-[10px]',
+          ].join(' ')}
+          title="รหัสใหม่ที่ยังไม่มีในไฟล์ Master (แบ่งคิว OE/IAM อัตโนมัติเหมือน Common)"
+        >
+          รหัสใหม่
+        </span>
+      );
+    }
+    return null;
+  };
+
   const renderQueueCard = (title, code, items) => {
     const nextItem = items[0];
     const following = items.slice(1, compactTv ? 4 : 5);
@@ -54,8 +84,12 @@ export default function FinishingQueues({
 
         <div
           className={[
-            'flex-1 min-h-0 flex flex-col justify-center',
-            compactTv ? 'p-3 overflow-hidden' : 'p-4',
+            'flex-1 min-h-0 flex flex-col',
+            compactTv
+              ? 'p-3 justify-center overflow-hidden'
+              : items.length === 0
+                ? 'p-4 justify-center'
+                : 'p-4 justify-start overflow-y-auto',
           ].join(' ')}
         >
           {!isConnected ? (
@@ -74,9 +108,12 @@ export default function FinishingQueues({
                   className="rounded-xl border-2 border-[#0099d6]/50 bg-sky-50/70 p-3 text-left flex flex-col justify-center hover:bg-sky-100/70 transition-colors"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-block rounded bg-[#0078a8] px-2 py-0.5 text-[11px] font-bold text-white">
-                      {t.nextPickupBadge} #1
-                    </span>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="inline-block rounded bg-[#0078a8] px-2 py-0.5 text-[11px] font-bold text-white">
+                        {t.nextPickupBadge} #1
+                      </span>
+                      {renderRouteBadge(nextItem, true)}
+                    </div>
                     <span className="text-xs font-bold text-[#0078a8] tabular-nums">
                       {nextItem.quantity} {nextItem.unit || ''}
                     </span>
@@ -111,6 +148,7 @@ export default function FinishingQueues({
                           <span className="truncate font-semibold text-slate-700">
                             {extractModelLabel(item.description) || item.workOrder}
                           </span>
+                          {renderRouteBadge(item, true)}
                         </div>
                         <span className="text-[11px] font-semibold text-slate-500 tabular-nums shrink-0">
                           WO {item.workOrder}
@@ -131,9 +169,12 @@ export default function FinishingQueues({
               {nextItem && (
                 <div className="rounded-xl border-2 border-[#0099d6]/40 bg-sky-50/60 p-3.5 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <span className="inline-block rounded bg-[#0078a8] px-2 py-0.5 text-[11px] font-bold text-white">
-                      {t.nextPickupBadge} #1
-                    </span>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="inline-block rounded bg-[#0078a8] px-2 py-0.5 text-[11px] font-bold text-white">
+                        {t.nextPickupBadge} #1
+                      </span>
+                      {renderRouteBadge(nextItem)}
+                    </div>
                     <div className="mt-1.5 flex items-baseline gap-2">
                       <span className="text-xl font-bold text-slate-950 tabular-nums">
                         {nextItem.positionId}
@@ -165,12 +206,15 @@ export default function FinishingQueues({
                       className="flex items-center justify-between gap-3 px-3 py-2.5 text-xs"
                     >
                       <div className="min-w-0">
-                        <span className="font-bold text-slate-900 tabular-nums">
-                          #{idx + 2} · {item.positionId}
-                        </span>{' '}
-                        <span className="font-semibold text-slate-700">
-                          {extractModelLabel(item.description) || item.workOrder}
-                        </span>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-bold text-slate-900 tabular-nums">
+                            #{idx + 2} · {item.positionId}
+                          </span>
+                          <span className="font-semibold text-slate-700">
+                            {extractModelLabel(item.description) || item.workOrder}
+                          </span>
+                          {renderRouteBadge(item)}
+                        </div>
                         <p className="text-slate-500 tabular-nums">
                           WO {item.workOrder} · {item.quantity} {item.unit || ''}
                         </p>
