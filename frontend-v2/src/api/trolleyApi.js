@@ -130,6 +130,17 @@ export function applyLiveStart(payload) {
   });
 }
 
+export function fetchFinishingSettings() {
+  return requestJson('/api/finishing/settings');
+}
+
+export function saveFinishingSettings(payload) {
+  return requestJson('/api/finishing/settings', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
 export function extractModelLabel(description) {
   if (!description || typeof description !== 'string') return '';
   const match = description.match(/\bDB\s?\d{3,5}[A-Z]?\b/i);

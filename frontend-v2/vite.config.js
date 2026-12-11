@@ -109,7 +109,7 @@ function localExcelFilesPlugin() {
 export default defineConfig({
   plugins: [react(), tailwindcss(), localExcelFilesPlugin()],
   server: {
-    host: '127.0.0.1',
+    host: '0.0.0.0',
     port: 4190,
     strictPort: true,
     proxy: {

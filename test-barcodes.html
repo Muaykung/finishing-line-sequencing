@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ใบงานทดสอบเครื่องสแกน 2D / Barcode — Finishing Line Sequencing</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Sarabun", Tahoma, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    .header {
+      background: linear-gradient(90deg, #061325, #0b3558);
+      color: #fff;
+      padding: 18px 24px;
+      border-radius: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .header h1 {
+      margin: 0;
+      font-size: 20px;
+    }
+
+    .header p {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: #bae6fd;
+    }
+
+    .btn {
+      background: #0089c4;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn:hover {
+      background: #006f9e;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .panel {
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 16px;
+    }
+
+    .panel h2 {
+      margin: 0 0 8px;
+      font-size: 15px;
+      color: #0b3558;
+    }
+
+    .hint {
+      font-size: 12px;
+      color: #475569;
+      margin: 0 0 10px;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 16px;
+      font-weight: 700;
+      border: 2px solid #94a3b8;
+      border-radius: 10px;
+      outline: none;
+      font-family: Consolas, monospace;
+    }
+
+    input[type="text"]:focus {
+      border-color: #0078a8;
+      background: #f0f9ff;
+    }
+
+    .scan-result {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      min-height: 44px;
+    }
+
+    .scan-ok {
+      background: #ecfdf5;
+      border-color: #6ee7b7;
+      color: #065f46;
+    }
+
+    .scan-warn {
+      background: #fffbeb;
+      border-color: #fcd34d;
+      color: #92400e;
+    }
+
+    .custom-preview {
+      margin-top: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      padding: 14px;
+      background: #fff;
+      border: 1px dashed #94a3b8;
+      border-radius: 12px;
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+    }
+
+    .wo-card {
+      background: #fff;
+      border: 2px solid #cbd5e1;
+      border-radius: 16px;
+      overflow: hidden;
+      page-break-inside: avoid;
+    }
+
+    .wo-head {
+      padding: 12px 18px;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .wo-head.oe {
+      background: linear-gradient(90deg, #005f87, #0089c4);
+    }
+
+    .wo-head.iam {
+      background: linear-gradient(90deg, #0b5a53, #0f766e);
+    }
+
+    .wo-head.common {
+      background: linear-gradient(90deg, #3730a3, #4f46e5);
+    }
+
+    .wo-head h3 {
+      margin: 0;
+      font-size: 16px;
+    }
+
+    .badge {
+      background: rgba(255, 255, 255, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .wo-body {
+      padding: 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+
+    .code-box {
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+      background: #fff;
+    }
+
+    .code-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: #334155;
+      margin-bottom: 6px;
+    }
+
+    .code-value {
+      font-family: Consolas, monospace;
+      font-size: 16px;
+      font-weight: 800;
+      color: #0f172a;
+      margin: 6px 0 8px;
+      letter-spacing: 0.5px;
+    }
+
+    .svg-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .svg-wrap svg {
+      display: block;
+      background: #fff;
+    }
+
+    @media print {
+      body {
+        background: #fff;
+        padding: 0;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      .wo-card {
+        border: 1.5px solid #000;
+        margin-bottom: 14px;
+      }
+
+      .wo-head {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <div class="header no-print">
+      <div>
+        <h1>ใบงาน QR Code &amp; Barcode จำลองสำหรับทดสอบเครื่องสแกน 2D</h1>
+        <p>ยิงสแกนจากหน้าจอนี้ได้โดยตรง หรือกดปุ่มพิมพ์ใส่กระดาษ (อย่าลืมเปลี่ยนภาษาคีย์บอร์ดเป็น ENG ก่อนยิงลง Excel)
+        </p>
+      </div>
+      <button class="btn" onclick="window.print()">พิมพ์ใบงานทดสอบ (Print)</button>
+    </div>
+
+    <div class="panel no-print" style="margin-bottom:16px;">
+      <h2>ช่องทดสอบยิงเครื่องสแกน (Test Scanner)</h2>
+      <p class="hint">คลิกในช่องด้านล่าง แล้วเอาเครื่องสแกนยิง QR หรือ Barcode เพื่อเช็กว่ายิงติดไหม</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:center;">
+        <input id="scanTestInput" type="text" placeholder="คลิกที่นี่แล้วยิงเครื่องสแกน..." autocomplete="off" />
+        <div id="scanTestOut" class="scan-result" style="margin-top:0;">รอรับค่าจากเครื่องสแกน...</div>
+      </div>
+    </div>
+
+    <!-- Dedicated Panel: File 02 -->
+    <div class="panel no-print" style="margin-bottom:16px;border:2px solid #0284c7;background:#f8fcff;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <h2 style="margin:0;color:#0369a1;">ไฟล์ 02 · Scan Mould (ยิงครั้งเดียวครบ 7 ช่อง C → I)</h2>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" id="btnNextWo" class="btn" style="padding:5px 10px;font-size:11px;background:#0f766e;">+1 เลข WO</button>
+          <button type="button" id="btnLockFields" class="btn" style="padding:5px 10px;font-size:11px;background:#475569;">ล็อกช่อง</button>
+          <button type="button" id="btnResetFields" class="btn" style="padding:5px 10px;font-size:11px;background:#dc2626;">รีเซ็ต</button>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 220px;gap:16px;align-items:center;">
+        <div>
+          <p class="hint">คลิกช่องว่าง <b>คอลัมน์ C</b> ในไฟล์ 02 แล้วยิง QR ด้านขวาครั้งเดียว</p>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:8px;">
+            <label style="font-size:11px;font-weight:700;color:#334155;">C: Material
+              <input id="cMat" type="text" value="220030731" autocomplete="off" style="font-size:13px;padding:6px;margin-top:2px;" />
+            </label>
+            <label style="font-size:11px;font-weight:700;color:#334155;">D: Qty
+              <input id="cQty" type="text" value="60" autocomplete="off" style="font-size:13px;padding:6px;margin-top:2px;" />
+            </label>
+            <label style="font-size:11px;font-weight:700;color:#334155;">E: Work Order
+              <input id="cWo" type="text" value="601999115" autocomplete="off" style="font-size:13px;padding:6px;margin-top:2px;" />
+            </label>
+            <label style="font-size:11px;font-weight:700;color:#334155;">F: รุ่น (SAP NAME)
+              <input id="cModel" type="text" value="PERODUA" autocomplete="off" style="font-size:13px;padding:6px;margin-top:2px;" />
+            </label>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:8px;">
+            <label style="font-size:11px;font-weight:700;color:#334155;">G: เลขเครื่อง (Press)
+              <input id="cPress" type="text" value="601" autocomplete="off" style="font-size:13px;padding:6px;margin-top:2px;" />
+            </label>
+            <label style="font-size:11px;font-weight:700;color:#334155;">H: กะ (Shift)
+              <input id="cShift" type="text" value="A/D" autocomplete="off" style="font-size:13px;padding:6px;margin-top:2px;" />
+            </label>
+            <label style="font-size:11px;font-weight:700;color:#334155;">I: ลูกค้า (Customer)
+              <input id="cCust" type="text" value="fmpd" autocomplete="off" style="font-size:13px;padding:6px;margin-top:2px;" />
+            </label>
+          </div>
+        </div>
+        <div id="preview02" class="custom-preview" style="margin-top:0;border:2px solid #0284c7;"></div>
+      </div>
+    </div>
+
+    <!-- Dedicated Panels: File 03 & File 04 side-by-side -->
+    <div class="grid-2 no-print">
+      <div class="panel" style="border:2px solid #0f766e;background:#f0fdfa;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <h2 style="margin:0;color:#0f766e;">ไฟล์ 03 · ตัดคิวเจียร (COMEC OE / IAM)</h2>
+          <button type="button" id="btnCopy02To03" class="btn" style="padding:5px 10px;font-size:11px;background:#0f766e;">ดึง WO จากไฟล์ 02</button>
+        </div>
+        <p class="hint">เปิดชีต <b>COMEC OE</b> หรือ <b>COMEC IAM</b> → คลิกช่องว่าง <b>คอลัมน์ E</b> แล้วยิง QR นี้</p>
+        <label style="display:block;font-size:11px;font-weight:700;color:#334155;margin-bottom:8px;">E: Work Order (เลข 9 หลัก)
+          <input id="g03Wo" type="text" value="601999115" autocomplete="off" style="font-size:15px;padding:8px;margin-top:3px;" />
+        </label>
+        <div id="preview03" class="custom-preview" style="margin-top:0;border:2px solid #0f766e;"></div>
+      </div>
+
+      <div class="panel" style="border:2px solid #7c3aed;background:#f5f3ff;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <h2 style="margin:0;color:#6d28d9;">ไฟล์ 04 · พ่นสี / คืนช่องจอด (PAINT)</h2>
+          <button type="button" id="btnCopy02To04" class="btn" style="padding:5px 10px;font-size:11px;background:#7c3aed;">ดึงค่าจากไฟล์ 02</button>
+        </div>
+        <p class="hint">คลิกช่องว่าง <b>คอลัมน์ D</b> ในไฟล์ 04 แล้วยิง QR นี้ (กรอกครบ D → G)</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
+          <label style="font-size:11px;font-weight:700;color:#334155;">D: Work Order
+            <input id="p04Wo" type="text" value="601999115" autocomplete="off" style="font-size:13px;padding:6px;margin-top:2px;" />
+          </label>
+          <label style="font-size:11px;font-weight:700;color:#334155;">E: Material
+            <input id="p04Mat" type="text" value="220030731" autocomplete="off" style="font-size:13px;padding:6px;margin-top:2px;" />
+          </label>
+          <label style="font-size:11px;font-weight:700;color:#334155;">F: รุ่น (Description)
+            <input id="p04Model" type="text" value="PERODUA" autocomplete="off" style="font-size:13px;padding:6px;margin-top:2px;" />
+          </label>
+          <label style="font-size:11px;font-weight:700;color:#334155;">G: Quantity
+            <input id="p04Qty" type="text" value="60" autocomplete="off" style="font-size:13px;padding:6px;margin-top:2px;" />
+          </label>
+        </div>
+        <div id="preview04" class="custom-preview" style="margin-top:0;border:2px solid #7c3aed;"></div>
+      </div>
+    </div>
+
+    <div id="cards" class="cards"></div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. Minimal Standard ISO/IEC 18004 QR Code Generator (Byte Mode, ECC-M)
+    //    Supports Versions 1..4 (up to 64 bytes — plenty for WO/Mat/Model)
+    // =========================================================================
+    const QR = (() => {
+      const EXP = new Uint8Array(512);
+      const LOG = new Uint8Array(256);
+      let x = 1;
+      for (let i = 0; i < 255; i++) {
+        EXP[i] = x;
+        LOG[x] = i;
+        x = (x << 1) ^ (x & 0x80 ? 0x11d : 0);
+      }
+      for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+
+      function gfMul(a, b) {
+        return a === 0 || b === 0 ? 0 : EXP[LOG[a] + LOG[b]];
+      }
+
+      function rsGenPoly(deg) {
+        let poly = [1];
+        for (let i = 0; i < deg; i++) {
+          const next = new Array(poly.length + 1).fill(0);
+          const root = EXP[i];
+          for (let j = 0; j < poly.length; j++) {
+            next[j] ^= poly[j];
+            next[j + 1] ^= gfMul(poly[j], root);
+          }
+          poly = next;
+        }
+        return poly;
+      }
+
+      function rsEncode(data, ecLen) {
+        const gen = rsGenPoly(ecLen);
+        const res = new Uint8Array(data.length + ecLen);
+        res.set(data);
+        for (let i = 0; i < data.length; i++) {
+          const factor = res[i];
+          if (factor !== 0) {
+            for (let j = 0; j < gen.length; j++) {
+              res[i + j] ^= gfMul(gen[j], factor);
+            }
+          }
+        }
+        return Array.from(res.slice(data.length));
+      }
+
+      // Version specs for ECC Level M (single block for V1..V2, 2 blocks for V3..V4)
+      // [version, size, totalDataBytes, ecBytesPerBlock, numBlocks, alignPositions]
+      const VERSIONS = [
+        [1, 21, 16, 10, 1, []],
+        [2, 25, 28, 16, 1, [6, 18]],
+        [3, 29, 44, 26, 1, [6, 22]],
+        [4, 33, 64, 18, 2, [6, 26]],
+      ];
+
+      function encode(text) {
+        const bytes = Array.from(new TextEncoder().encode(text));
+        const spec = VERSIONS.find((v) => bytes.length + 2 <= v[2]) || VERSIONS[VERSIONS.length - 1];
+        const [ver, size, dataCap, ecLen, blocks, align] = spec;
+
+        // Bit stream: 0100 (Byte mode) + 8-bit length + bytes + terminator
+        const bits = [];
+        const pushBits = (val, len) => {
+          for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
+        };
+        pushBits(0b0100, 4);
+        pushBits(bytes.length, 8);
+        for (const b of bytes) pushBits(b, 8);
+        pushBits(0, Math.min(4, dataCap * 8 - bits.length));
+        while (bits.length % 8 !== 0) bits.push(0);
+
+        const dataBytes = [];
+        for (let i = 0; i < bits.length; i += 8) {
+          let v = 0;
+          for (let j = 0; j < 8; j++) v = (v << 1) | bits[i + j];
+          dataBytes.push(v);
+        }
+        let padIdx = 0;
+        while (dataBytes.length < dataCap) {
+          dataBytes.push(padIdx++ % 2 === 0 ? 0xec : 0x11);
+        }
+
+        // Split into blocks & interleave
+        const blockLen = dataCap / blocks;
+        const dBlocks = [];
+        const eBlocks = [];
+        for (let b = 0; b < blocks; b++) {
+          const slice = dataBytes.slice(b * blockLen, (b + 1) * blockLen);
+          dBlocks.push(slice);
+          eBlocks.push(rsEncode(slice, ecLen));
+        }
+        const codewords = [];
+        for (let i = 0; i < blockLen; i++) for (let b = 0; b < blocks; b++) codewords.push(dBlocks[b][i]);
+        for (let i = 0; i < ecLen; i++) for (let b = 0; b < blocks; b++) codewords.push(eBlocks[b][i]);
+
+        // Matrix setup: null = unassigned, 0/1 = light/dark
+        const m = Array.from({ length: size }, () => new Array(size).fill(null));
+        const isFunc = Array.from({ length: size }, () => new Array(size).fill(false));
+
+        const setFunc = (r, c, v) => {
+          if (r >= 0 && r < size && c >= 0 && c < size) {
+            m[r][c] = v ? 1 : 0;
+            isFunc[r][c] = true;
+          }
+        };
+
+        // Finder patterns + separators
+        const drawFinder = (r0, c0) => {
+          for (let r = -1; r <= 7; r++) {
+            for (let c = -1; c <= 7; c++) {
+              const inBox = r >= 0 && r <= 6 && c >= 0 && c <= 6;
+              const dark = inBox && (r === 0 || r === 6 || c === 0 || c === 6 || (r >= 2 && r <= 4 && c >= 2 && c <= 4));
+              setFunc(r0 + r, c0 + c, dark);
+            }
+          }
+        };
+        drawFinder(0, 0);
+        drawFinder(0, size - 7);
+        drawFinder(size - 7, 0);
+
+        // Timing patterns
+        for (let i = 8; i < size - 8; i++) {
+          setFunc(6, i, i % 2 === 0);
+          setFunc(i, 6, i % 2 === 0);
+        }
+
+        // Alignment pattern (for V2..V4, single center at [align[1], align[1]])
+        if (align.length >= 2) {
+          const ar = align[1], ac = align[1];
+          for (let r = -2; r <= 2; r++) {
+            for (let c = -2; c <= 2; c++) {
+              const dark = Math.abs(r) === 2 || Math.abs(c) === 2 || (r === 0 && c === 0);
+              setFunc(ar + r, ac + c, dark);
+            }
+          }
+        }
+
+        // Dark module
+        setFunc(4 * ver + 9, 8, true);
+
+        // Reserve format info cells
+        for (let i = 0; i <= 8; i++) {
+          if (!isFunc[8][i]) setFunc(8, i, false);
+          if (!isFunc[i][8]) setFunc(i, 8, false);
+        }
+        for (let i = size - 8; i < size; i++) {
+          if (!isFunc[8][i]) setFunc(8, i, false);
+          if (!isFunc[i][8]) setFunc(i, 8, false);
+        }
+
+        // Place data bits in zig-zag + apply Mask 0 ((r + c) % 2 === 0)
+        const allBits = [];
+        for (const cw of codewords) {
+          for (let i = 7; i >= 0; i--) allBits.push((cw >> i) & 1);
+        }
+        let bitIdx = 0;
+        let upward = true;
+        for (let col = size - 1; col >= 1; col -= 2) {
+          if (col === 6) col = 5;
+          for (let step = 0; step < size; step++) {
+            const row = upward ? size - 1 - step : step;
+            for (let dc = 0; dc < 2; dc++) {
+              const c = col - dc;
+              if (!isFunc[row][c]) {
+                const rawBit = bitIdx < allBits.length ? allBits[bitIdx++] : 0;
+                const maskBit = ((row + c) % 2 === 0) ? 1 : 0;
+                m[row][c] = rawBit ^ maskBit;
+              }
+            }
+          }
+          upward = !upward;
+        }
+
+        // Format info for ECC Level M (00) + Mask 0 (000) -> 15-bit BCH + XOR 0x5412 = 0x5412
+        // Verify: data=0b00000 -> rem=0 -> (0 ^ 0x5412) = 0b101010000010010
+        const fmt = 0x5412;
+        const fmtBit = (i) => (fmt >> i) & 1; // bit 0 is LSB, bit 14 is MSB
+        const coords1 = [
+          [8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [8, 7], [8, 8],
+          [7, 8], [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8]
+        ];
+        const coords2 = [
+          [size - 1, 8], [size - 2, 8], [size - 3, 8], [size - 4, 8], [size - 5, 8], [size - 6, 8], [size - 7, 8],
+          [8, size - 8], [8, size - 7], [8, size - 6], [8, size - 5], [8, size - 4], [8, size - 3], [8, size - 2], [8, size - 1]
+        ];
+        for (let i = 0; i < 15; i++) {
+          const b = fmtBit(14 - i);
+          m[coords1[i][0]][coords1[i][1]] = b;
+          m[coords2[i][0]][coords2[i][1]] = b;
+        }
+        return m;
+      }
+
+      function toSvg(text, px = 148) {
+        const m = encode(text);
+        const n = m.length;
+        const q = 4; // Quiet zone (ISO requires >= 4 modules)
+        const total = n + q * 2;
+        let paths = '';
+        for (let r = 0; r < n; r++) {
+          for (let c = 0; c < n; c++) {
+            if (m[r][c]) paths += `M${c + q},${r + q}h1v1h-1z`;
+          }
+        }
+        return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 ${total} ${total}" shape-rendering="crispEdges"><rect width="${total}" height="${total}" fill="#ffffff"/><path d="${paths}" fill="#000000"/></svg>`;
+      }
+
+      return { toSvg };
+    })();
+
+    // =========================================================================
+    // 2. Standard Code 128B (1D Barcode) SVG Generator
+    // =========================================================================
+    const CODE128 = (() => {
+      const PATTERNS = [
+        "212222", "222122", "222221", "121223", "121322", "131222", "122213", "122312", "132212", "221213",
+        "221312", "231212", "112232", "122132", "122231", "113222", "123122", "123221", "223211", "221132",
+        "221231", "213212", "223112", "312131", "311222", "321122", "321221", "312212", "322112", "322211",
+        "212123", "212321", "232121", "111323", "131123", "131321", "112313", "132113", "132311", "211313",
+        "231113", "231311", "112133", "112331", "132131", "113123", "113321", "133121", "313121", "211331",
+        "231131", "213113", "213311", "213131", "311123", "311321", "331121", "312113", "312311", "332111",
+        "314111", "221411", "431111", "111224", "111422", "121124", "121421", "141122", "141221", "112214",
+        "112412", "122114", "122411", "142112", "142211", "241211", "221114", "413111", "241112", "134111",
+        "111242", "121142", "121241", "114212", "124112", "124211", "411212", "421112", "421211", "212141",
+        "214121", "412121", "111143", "111341", "131141", "114113", "114311", "411113", "411311", "113141",
+        "114131", "311141", "411131", "211412", "211214", "211232", "2331112"
+      ];
+      function toSvg(text, height = 48) {
+        const codes = [104]; // Start Code B
+        let sum = 104;
+        for (let i = 0; i < text.length; i++) {
+          const v = text.charCodeAt(i) - 32;
+          if (v < 0 || v > 94) continue;
+          codes.push(v);
+          sum += v * (i + 1);
+        }
+        codes.push(sum % 103);
+        codes.push(106); // Stop
+
+        const quiet = 10;
+        let x = quiet;
+        let rects = '';
+        for (const c of codes) {
+          const p = PATTERNS[c];
+          for (let i = 0; i < p.length; i++) {
+            const w = Number(p[i]);
+            if (i % 2 === 0) rects += `<rect x="${x}" y="0" width="${w}" height="${height}" fill="#000"/>`;
+            x += w;
+          }
+        }
+        const totalW = x + quiet;
+        return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.min(240, totalW * 1.5)}" height="${height}" viewBox="0 0 ${totalW} ${height}" shape-rendering="crispEdges"><rect width="${totalW}" height="${height}" fill="#fff"/>${rects}</svg>`;
+      }
+      return { toSvg };
+    })();
+
+    // =========================================================================
+    // 3. Render Test Work Order Cards (OE / IAM / Common)
+    // =========================================================================
+    const TEST_ORDERS = [
+      {
+        cls: 'oe',
+        title: 'ใบงานทดสอบ #1 — กลุ่ม COMEC OE (เฉพาะไลน์ OE)',
+        badge: 'OE ONLY',
+        press: '601',
+        shift: 'A/D',
+        customer: 'fmpd',
+        fields: [
+          { label: 'คอลัมน์ C · Material Code', value: '220030731' },
+          { label: 'คอลัมน์ D · Qty (sets)', value: '60' },
+          { label: 'คอลัมน์ E · Work Order (ใช้ยิง 02/03/04)', value: '601999111' },
+          { label: 'คอลัมน์ F · รุ่น (SAP NAME)', value: 'PERODUA' },
+        ],
+      },
+      {
+        cls: 'iam',
+        title: 'ใบงานทดสอบ #2 — กลุ่ม COMEC IAM (เฉพาะไลน์ IAM)',
+        badge: 'IAM ONLY',
+        press: '602',
+        shift: 'A/D',
+        customer: 'philipin',
+        fields: [
+          { label: 'คอลัมน์ C · Material Code', value: '220027043' },
+          { label: 'คอลัมน์ D · Qty (sets)', value: '100' },
+          { label: 'คอลัมน์ E · Work Order (ใช้ยิง 02/03/04)', value: '601999112' },
+          { label: 'คอลัมน์ F · รุ่น (SAP NAME)', value: 'MRDB1688' },
+        ],
+      },
+      {
+        cls: 'common',
+        title: 'ใบงานทดสอบ #3 — กลุ่ม Common (แบ่งคิว OE / IAM อัตโนมัติ)',
+        badge: 'COMMON',
+        press: '604',
+        shift: 'A/D',
+        customer: 'fmpd',
+        fields: [
+          { label: 'คอลัมน์ C · Material Code', value: '220027040' },
+          { label: 'คอลัมน์ D · Qty (sets)', value: '50' },
+          { label: 'คอลัมน์ E · Work Order (ใช้ยิง 02/03/04)', value: '601999113' },
+          { label: 'คอลัมน์ F · รุ่น (SAP NAME)', value: 'MRDB1913' },
+        ],
+      },
+    ];
+
+    const cardsEl = document.getElementById('cards');
+    cardsEl.innerHTML = TEST_ORDERS.map((order) => {
+      const mat = order.fields[0].value;
+      const qty = order.fields[1].value;
+      const wo = order.fields[2].value;
+      const model = order.fields[3].value;
+      const allInOne = `${mat}\t${qty}\t${wo}\t${model}\t${order.press}\t${order.shift}\t${order.customer}`;
+      return `
+      <div class="wo-card">
+        <div class="wo-head ${order.cls}">
+          <h3>${order.title}</h3>
+          <span class="badge">${order.badge}</span>
+        </div>
+        <div style="padding:14px 16px;background:#f0f9ff;border-bottom:1px solid #bae6fd;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;">
+          <div style="flex:1;min-width:240px;">
+            <div style="display:inline-block;background:#0284c7;color:#fff;font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;margin-bottom:6px;">
+              ยิงครั้งเดียวครบ 7 คอลัมน์ (C → D → E → F → G → H → I)
+            </div>
+            <div style="font-size:14px;font-weight:800;color:#0f172a;">
+              คลิกช่องว่าง <span style="color:#0369a1;">คอลัมน์ C</span> ในไฟล์ 02 แล้วยิง QR นี้ครั้งเดียว
+            </div>
+            <div style="font-family:Consolas,monospace;font-size:12.5px;color:#334155;margin-top:4px;line-height:1.6;">
+              C: <b>${mat}</b> &nbsp;⇥&nbsp; D: <b>${qty}</b> &nbsp;⇥&nbsp; E: <b>${wo}</b> &nbsp;⇥&nbsp; F: <b>${model}</b><br/>
+              G (เครื่อง): <b>${order.press}</b> &nbsp;⇥&nbsp; H (กะ): <b>${order.shift}</b> &nbsp;⇥&nbsp; I (ลูกค้า): <b>${order.customer}</b>
+            </div>
+          </div>
+          <div style="background:#fff;padding:8px;border-radius:12px;border:2px solid #0284c7;">
+            ${QR.toSvg(allInOne, 172)}
+          </div>
+        </div>
+        <div class="wo-body">
+          ${order.fields.map((f) => `
+            <div class="code-box">
+              <div class="code-label">${f.label}</div>
+              <div class="code-value">${f.value}</div>
+              <div class="svg-wrap">
+                ${QR.toSvg(f.value, 120)}
+                ${CODE128.toSvg(f.value, 38)}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+    }).join('');
+
+    // Separate generators for 02, 03, and 04
+    const cMat = document.getElementById('cMat');
+    const cQty = document.getElementById('cQty');
+    const cWo = document.getElementById('cWo');
+    const cModel = document.getElementById('cModel');
+    const cPress = document.getElementById('cPress');
+    const cShift = document.getElementById('cShift');
+    const cCust = document.getElementById('cCust');
+    const preview02 = document.getElementById('preview02');
+
+    const g03Wo = document.getElementById('g03Wo');
+    const preview03 = document.getElementById('preview03');
+
+    const p04Wo = document.getElementById('p04Wo');
+    const p04Mat = document.getElementById('p04Mat');
+    const p04Model = document.getElementById('p04Model');
+    const p04Qty = document.getElementById('p04Qty');
+    const preview04 = document.getElementById('preview04');
+
+    function render02() {
+      const m = (cMat.value || '').trim();
+      const q = (cQty.value || '').trim();
+      const w = (cWo.value || '').trim();
+      const d = (cModel.value || '').trim();
+      const pr = (cPress.value || '').trim();
+      const sh = (cShift.value || '').trim();
+      const cu = (cCust.value || '').trim();
+      if (!m && !q && !w && !d) {
+        preview02.innerHTML = '<span style="color:#64748b;font-size:12px;">กรอกข้อมูลไฟล์ 02</span>';
+        return;
+      }
+      const combined02 = `${m}\t${q}\t${w}\t${d}\t${pr}\t${sh}\t${cu}`;
+      preview02.innerHTML = `
+        <div style="text-align:center;">
+          ${QR.toSvg(combined02, 168)}
+          <div style="font-size:11px;font-weight:800;color:#0369a1;margin-top:6px;">ไฟล์ 02 · คลิกช่อง C แล้วยิง</div>
+        </div>
+      `;
+    }
+
+    function render03() {
+      const w = (g03Wo.value || '').trim();
+      if (!w) {
+        preview03.innerHTML = '<span style="color:#64748b;font-size:12px;">กรอกเลข WO</span>';
+        return;
+      }
+      preview03.innerHTML = `
+        <div style="text-align:center;">
+          ${QR.toSvg(w, 160)}
+          <div style="font-size:13px;font-weight:800;color:#0f766e;margin-top:6px;font-family:Consolas,monospace;">WO: ${w}</div>
+        </div>
+      `;
+    }
+
+    function render04() {
+      const w = (p04Wo.value || '').trim();
+      const m = (p04Mat.value || '').trim();
+      const d = (p04Model.value || '').trim();
+      const q = (p04Qty.value || '').trim();
+      if (!w && !m) {
+        preview04.innerHTML = '<span style="color:#64748b;font-size:12px;">กรอกข้อมูลไฟล์ 04</span>';
+        return;
+      }
+      const combined04 = `${w}\t${m}\t${d}\t${q}`;
+      preview04.innerHTML = `
+        <div style="text-align:center;">
+          ${QR.toSvg(combined04, 160)}
+          <div style="font-size:11px;font-weight:800;color:#6d28d9;margin-top:6px;">ไฟล์ 04 · คลิกช่อง D แล้วยิง</div>
+        </div>
+      `;
+    }
+
+    const inputs02 = [cMat, cQty, cWo, cModel, cPress, cShift, cCust];
+    const allEditableInputs = [...inputs02, g03Wo, p04Wo, p04Mat, p04Model, p04Qty];
+    inputs02.forEach((el) => el.addEventListener('input', render02));
+    g03Wo.addEventListener('input', render03);
+    [p04Wo, p04Mat, p04Model, p04Qty].forEach((el) => el.addEventListener('input', render04));
+
+    let fieldsLocked = false;
+    const btnLock = document.getElementById('btnLockFields');
+    btnLock.addEventListener('click', () => {
+      fieldsLocked = !fieldsLocked;
+      allEditableInputs.forEach((el) => {
+        el.readOnly = fieldsLocked;
+        el.style.background = fieldsLocked ? '#e2e8f0' : '#fff';
+      });
+      if (fieldsLocked && document.activeElement) document.activeElement.blur();
+      btnLock.textContent = fieldsLocked ? 'ปลดล็อกช่อง (กำลังล็อก)' : 'ล็อกช่อง';
+      btnLock.style.background = fieldsLocked ? '#0284c7' : '#475569';
+    });
+
+    document.getElementById('btnNextWo').addEventListener('click', () => {
+      const n = Number.parseInt((cWo.value || '').trim(), 10);
+      if (Number.isFinite(n)) {
+        cWo.value = String(n + 1);
+        render02();
+      }
+    });
+
+    document.getElementById('btnResetFields').addEventListener('click', () => {
+      cMat.value = '220030731';
+      cQty.value = '60';
+      cWo.value = '601999115';
+      cModel.value = 'PERODUA';
+      cPress.value = '601';
+      cShift.value = 'A/D';
+      cCust.value = 'fmpd';
+      render02();
+    });
+
+    document.getElementById('btnCopy02To03').addEventListener('click', () => {
+      g03Wo.value = (cWo.value || '').trim();
+      render03();
+    });
+
+    document.getElementById('btnCopy02To04').addEventListener('click', () => {
+      p04Wo.value = (cWo.value || '').trim();
+      p04Mat.value = (cMat.value || '').trim();
+      p04Model.value = (cModel.value || '').trim();
+      p04Qty.value = (cQty.value || '').trim();
+      render04();
+    });
+
+    render02();
+    render03();
+    render04();
+
+    // Live scanner tester
+    const scanInput = document.getElementById('scanTestInput');
+    const scanOut = document.getElementById('scanTestOut');
+    scanInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const val = scanInput.value.trim();
+        const hasThai = /[\u0E00-\u0E7F]/.test(val);
+        if (!val) return;
+        if (hasThai) {
+          scanOut.className = 'scan-result scan-warn';
+          scanOut.textContent = `ยิงได้: "${val}" — ⚠ คีย์บอร์ดเป็นภาษาไทย! กรุณาเปลี่ยนเป็น ENG ก่อนยิงลง Excel`;
+        } else {
+          scanOut.className = 'scan-result scan-ok';
+          scanOut.textContent = `✓ ยิงสำเร็จ! ค่าที่อ่านได้: ${val} (${val.length} ตัวอักษร) — พร้อมยิงลง Excel แล้ว`;
+        }
+        scanInput.select();
+      }
+    });
+  </script>
+</body>
+
+</html>

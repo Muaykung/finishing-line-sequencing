@@ -70,6 +70,52 @@ class FinishingPriority:
         except (OSError,ValueError,TypeError):return None
         return config
 
+    def get_settings(self):
+        cfg=self._config()
+        if not cfg or cfg.get('mode')!='local':
+            return {'mode':(cfg or {}).get('mode','unconfigured'),'editable':False}
+        rw=cfg.get('routingWorkbook') or ''
+        return {
+            'mode':'local',
+            'editable':True,
+            'strategy':cfg.get('strategy','oldest'),
+            'commonPolicy':cfg.get('commonPolicy','balance'),
+            'defaultStartLine':cfg.get('defaultStartLine','OE'),
+            'chainOeToIam':bool(cfg.get('chainOeToIam',False)),
+            'overdueHours':int(cfg.get('overdueHours',4)),
+            'routingFile':Path(rw).name if rw else None,
+        }
+
+    def update_settings(self,payload):
+        if not isinstance(payload,dict):raise ValueError('Invalid settings payload')
+        cfg=self._config()
+        if not cfg or cfg.get('mode')!='local':raise ValueError('Local finishing mode is not active')
+        allowed={'strategy','commonPolicy','defaultStartLine','chainOeToIam','overdueHours'}
+        if set(payload)-allowed:raise ValueError('Unknown setting key')
+        updated=dict(cfg)
+        if 'strategy' in payload:
+            if payload['strategy'] not in ('oldest','group_model','balanced','finish','smallest'):raise ValueError('Invalid strategy')
+            updated['strategy']=payload['strategy']
+        if 'commonPolicy' in payload:
+            if payload['commonPolicy'] not in ('balance','OE','IAM'):raise ValueError('Invalid commonPolicy')
+            updated['commonPolicy']=payload['commonPolicy']
+        if 'defaultStartLine' in payload:
+            if payload['defaultStartLine'] not in ('OE','IAM'):raise ValueError('Invalid defaultStartLine')
+            updated['defaultStartLine']=payload['defaultStartLine']
+        if 'chainOeToIam' in payload:
+            if type(payload['chainOeToIam']) is not bool:raise ValueError('Invalid chainOeToIam')
+            updated['chainOeToIam']=payload['chainOeToIam']
+        if 'overdueHours' in payload:
+            oh=payload['overdueHours']
+            if type(oh) is not int or not 1<=oh<=168:raise ValueError('Invalid overdueHours')
+            updated['overdueHours']=oh
+        tmp=self.settings.with_suffix('.json.tmp')
+        tmp.write_text(json.dumps(updated,indent=2,ensure_ascii=False)+'\n',encoding='utf-8')
+        tmp.replace(self.settings)
+        with self.lock:self.fetched=-1000
+        threading.Thread(target=self.refresh,daemon=True).start()
+        return self.get_settings()
+
     def _grind_recorded(self):
         if not self.sources:return {}
         try:

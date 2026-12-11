@@ -13,7 +13,7 @@ class RecordHandler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
     def allowed(self):
-        return self.headers.get('Origin') in (None, 'http://127.0.0.1:4180', 'http://localhost:4180') and self.headers.get('Sec-Fetch-Site') != 'cross-site'
+        return self.headers.get('Origin') in (None, 'http://127.0.0.1:4180', 'http://localhost:4180', 'http://127.0.0.1:4190', 'http://localhost:4190') and self.headers.get('Sec-Fetch-Site') != 'cross-site'
     def reply(self, status, value):
         data = json.dumps(value, ensure_ascii=False).encode('utf-8')
         self.send_response(status)
@@ -157,6 +157,10 @@ class RecordHandler(BaseHTTPRequestHandler):
 
 
     def do_GET(self):
+        if urlsplit(self.path).path=='/api/finishing/settings':
+            if not self.allowed():return self.reply(403,{'error':'Origin not allowed'})
+            if urlsplit(self.path).query:return self.reply(400,{'error':'Invalid query'})
+            return self.reply(200,self.server.finishing.get_settings())
         if urlsplit(self.path).path=='/api/finishing':
             if not self.allowed():return self.reply(403,{'error':'Origin not allowed'})
             if urlsplit(self.path).query:return self.reply(400,{'error':'Invalid query'})
@@ -179,6 +183,16 @@ class RecordHandler(BaseHTTPRequestHandler):
         if not self.allowed():return self.reply(403,{'error':'Origin not allowed'})
         return self.reply(404,{'error':'Not found'})
     def do_POST(self):
+        if urlsplit(self.path).path=='/api/finishing/settings':
+            if not self.allowed():return self.reply(403,{'error':'Origin not allowed'})
+            if urlsplit(self.path).query:return self.reply(400,{'error':'Invalid query'})
+            try:
+                if self.headers.get('Content-Type','').split(';')[0]!='application/json':return self.reply(415,{'error':'JSON required'})
+                size=int(self.headers.get('Content-Length','0'))
+                if not 0<size<=4096:raise ValueError('Invalid request size')
+                return self.reply(200,self.server.finishing.update_settings(json.loads(self.rfile.read(size))))
+            except (ValueError,TypeError,UnicodeError) as error:return self.reply(400,{'error':str(error)})
+            except OSError:return self.reply(503,{'error':'Could not save finishing settings.'})
         if urlsplit(self.path).path=='/api/finishing':return self.reply(405,{'error':'Finishing priorities are read-only'})
         if urlsplit(self.path).path=='/api/live-start' or urlsplit(self.path).path.startswith('/api/live-start/'):return self.handle_live_start()
         if urlsplit(self.path).path=='/api/reviews' or urlsplit(self.path).path.startswith('/api/reviews/'):return self.handle_reviews()
