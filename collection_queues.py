@@ -1,5 +1,5 @@
 """Read explicit Excel routing and join ranked work to recorded cart assignments."""
-import hashlib,io,re,threading,zipfile
+import hashlib,io,json,re,threading,zipfile
 from collections import defaultdict
 from datetime import datetime,timezone
 from decimal import Decimal,InvalidOperation
@@ -9,6 +9,30 @@ from excel_records import TAG,NS,part_name
 
 _ROUTING_LOCK=threading.Lock()
 _ROUTING_CACHE={}
+_STICKY_LOCK=threading.Lock()
+_STICKY_PATH=Path(__file__).resolve().parent/'output/sticky-common-lines.json'
+_STICKY_LINES=None
+
+
+def _load_sticky():
+    global _STICKY_LINES
+    if _STICKY_LINES is not None:return _STICKY_LINES
+    try:
+        data=json.loads(_STICKY_PATH.read_text(encoding='utf-8'))
+        _STICKY_LINES={str(k):v for k,v in data.items() if v in ('OE','IAM')} if isinstance(data,dict) else {}
+    except (OSError,ValueError,TypeError):
+        _STICKY_LINES={}
+    return _STICKY_LINES
+
+
+def _save_sticky(mapping):
+    try:
+        _STICKY_PATH.parent.mkdir(parents=True,exist_ok=True)
+        tmp=_STICKY_PATH.with_suffix('.json.tmp')
+        tmp.write_text(json.dumps(mapping,indent=2),encoding='utf-8')
+        tmp.replace(_STICKY_PATH)
+    except OSError:
+        pass
 
 
 def _identifier(cell,pattern):
@@ -169,18 +193,40 @@ def build_collection(positions,jobs,routes,default_line=None,common_policy='bala
         extra={'recordedLines':[v for v in job.get('recordedLines',[]) if v in ('OE','IAM')]} if job.get('recordedLines') else {}
         items.append(base|{'line':line,'routeGroup':route_group,'routingReason':route_reason,'routingSource':route_source,'planRank':job['planRank']}|extra)
     items.sort(key=lambda item:(item['planRank'],int(item['positionId'][1:]),item['positionId'][0]))
-    oe_count=sum(1 for item in items if item.get('line')=='OE')
-    iam_count=sum(1 for item in items if item.get('line')=='IAM')
-    for item in items:
-        if item.get('line') in ('OE','IAM'):continue
-        if item.get('routeGroup') in ('COMMON','UNKNOWN'):
-            if common_policy in ('OE','IAM'):
-                chosen=common_policy
-            else:
-                chosen='OE' if oe_count<=iam_count else 'IAM'
-            item['line']=chosen
-            if chosen=='OE':oe_count+=1
-            else:iam_count+=1
+    if common_policy in ('OE','IAM'):
+        for item in items:
+            if item.get('line') not in ('OE','IAM') and item.get('routeGroup') in ('COMMON','UNKNOWN'):
+                item['line']=common_policy
+    else:
+        with _STICKY_LOCK:
+            sticky=_load_sticky()
+            changed=False
+            # Pass 1: preserve existing sticky line for already-queued Common/UNKNOWN carts so they never jump lines
+            for item in items:
+                if item.get('line') in ('OE','IAM'):continue
+                if item.get('routeGroup') in ('COMMON','UNKNOWN'):
+                    prev_line=sticky.get(item['assignmentId'])
+                    if prev_line in ('OE','IAM'):
+                        item['line']=prev_line
+            oe_count=sum(1 for item in items if item.get('line')=='OE')
+            iam_count=sum(1 for item in items if item.get('line')=='IAM')
+            # Pass 2: assign brand-new Common/UNKNOWN carts to whichever line currently has fewer carts, then lock them
+            for item in items:
+                if item.get('line') in ('OE','IAM'):continue
+                if item.get('routeGroup') in ('COMMON','UNKNOWN'):
+                    chosen='OE' if oe_count<=iam_count else 'IAM'
+                    item['line']=chosen
+                    sticky[item['assignmentId']]=chosen
+                    changed=True
+                    if chosen=='OE':oe_count+=1
+                    else:iam_count+=1
+            # Prune sticky entries for assignments no longer active in this collection
+            active_ids={item['assignmentId'] for item in items}
+            for stale_id in [k for k in sticky if k not in active_ids]:
+                del sticky[stale_id]
+                changed=True
+            if changed:
+                _save_sticky(sticky)
     for number,item in enumerate(items,1):item['collectionRank']=number
     return {'schema':1,'items':items,'blocked':blocked,'routingStatus':routes.get('status','unavailable'),
         'routingFile':routes.get('file'),'routingSavedAt':routes.get('savedAt')}

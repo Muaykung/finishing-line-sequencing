@@ -44,8 +44,9 @@ def initialize_scan_queue(db):
  db.execute("IF COL_LENGTH(N'dbo.ScanSources',N'SnapshotStartedAt') IS NULL ALTER TABLE dbo.ScanSources ADD SnapshotStartedAt datetimeoffset(6) NULL;")
  from live_start_schema import initialize_live_start
  initialize_live_start(db)
-def lock(db):
- result=db.execute("DECLARE @r int; EXEC @r=sys.sp_getapplock @Resource='TrolleySavedScans',@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=10000; SELECT @r;").fetchone()[0]
+def lock(db,source=None):
+ resource='TrolleySavedScans:'+source if source else 'TrolleySavedScans'
+ result=db.execute("DECLARE @r int; EXEC @r=sys.sp_getapplock @Resource=?,@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=10000; SELECT @r;",resource).fetchone()[0]
  if result<0:raise RuntimeError('Saved scan observer is busy')
 def _canon_val(v):
  if isinstance(v,str) and (re.fullmatch(r'-?\d+(?:\.\d+)?[eE][+-]?\d+',v) or re.fullmatch(r'-?\d+\.\d{10,}',v)):
@@ -107,7 +108,7 @@ class ScanQueue:
   snapshot_started=data.get('snapshotStartedAt')
   if snapshot_started is not None and datetime.fromisoformat(snapshot_started).utcoffset() is None:raise ValueError('Snapshot time requires an explicit time zone')
   with connect(self.database) as db:
-   lock(db)
+   lock(db,self.source)
    state=db.execute('SELECT FileIdentity,CONVERT(nvarchar(40),BaselineAt,127),Revision,HighRow,ReviewRequired,LatestSha,EventBoundary,CONVERT(varchar(36),ActiveStartId),CONVERT(nvarchar(40),SnapshotStartedAt,127) FROM dbo.ScanSources WITH (UPDLOCK,HOLDLOCK) WHERE SourceKey=?',self.source).fetchone()
    if expected_start is not UNFENCED and expected_start!=(state[7] if state else None):return
    if not state or state[1] is None:
@@ -157,7 +158,7 @@ class ScanQueue:
    db.execute('UPDATE dbo.ScanSources SET LastReadAt=SYSUTCDATETIME(),LastAttemptAt=SYSUTCDATETIME(),SourceSavedAt=?,LatestSha=?,Revision=?,HighRow=?,ReviewRequired=?,LastError=NULL,SnapshotStartedAt=? WHERE SourceKey=?',data['fileModifiedAt'],data['sha256'],revision,max(state[3],max(rows,default=0)),source_review,snapshot_started,self.source)
  def failure(self,expected_start=UNFENCED):
   with connect(self.database) as db:
-   lock(db)
+   lock(db,self.source)
    generation=db.execute('SELECT CONVERT(varchar(36),ActiveStartId) FROM dbo.ScanSources WHERE SourceKey=?',self.source).fetchone()
    if expected_start is not UNFENCED and expected_start!=(generation[0] if generation else None):return
    db.execute('IF NOT EXISTS(SELECT 1 FROM dbo.ScanSources WHERE SourceKey=?) INSERT INTO dbo.ScanSources (SourceKey) VALUES (?)',self.source,self.source)

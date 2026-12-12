@@ -445,8 +445,12 @@ try {
 
         $now = [DateTime]::UtcNow
         if (($now - $lastHeal).TotalSeconds -ge 60) {
-            $active = Ensure-WorkbooksOpen
             $lastHeal = $now
+            # Only auto-reopen if Excel process is gone; never relaunch while user is typing/scanning (RPC_E_CALL_REJECTED)
+            $excelRunning = $null -ne (Get-Process -Name 'EXCEL' -ErrorAction SilentlyContinue)
+            if (-not $excelRunning) {
+                $active = Ensure-WorkbooksOpen
+            }
         }
         if (($now - $lastSnap).TotalSeconds -ge 1.0) {
             try {

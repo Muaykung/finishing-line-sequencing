@@ -245,7 +245,7 @@ export default function App() {
     let cancelled = false;
     const scheduleNext = () => {
       const nowMs = Date.now() + serverOffsetRef.current;
-      const delay = Math.max(1000, 10000 - (nowMs % 10000));
+      const delay = Math.max(400, 2000 - (nowMs % 2000));
       timeoutId = setTimeout(async () => {
         if (cancelled) return;
         await loadAll(false);
