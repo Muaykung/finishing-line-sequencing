@@ -233,6 +233,11 @@
       background: #fff;
     }
 
+    .svg-wrap {
+      max-width: 100%;
+      overflow-x: auto;
+    }
+
     @media print {
       body {
         background: #fff;
@@ -261,10 +266,14 @@
     <div class="header no-print">
       <div>
         <h1>ใบงาน QR Code &amp; Barcode จำลองสำหรับทดสอบเครื่องสแกน 2D</h1>
-        <p>ยิงสแกนจากหน้าจอนี้ได้โดยตรง หรือกดปุ่มพิมพ์ใส่กระดาษ (อย่าลืมเปลี่ยนภาษาคีย์บอร์ดเป็น ENG ก่อนยิงลง Excel)
+        <p>แยกโหมด Barcode (1D) และ QR Code (2D) ออกจากกันชัดเจน เพื่อไม่ให้หัวสแกนเผลออ่านสลับกัน
         </p>
       </div>
-      <button class="btn" onclick="window.print()">พิมพ์ใบงานทดสอบ (Print)</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button id="tabBarcode" type="button" class="btn" style="background:#0f766e;">โหมด Barcode (1D)</button>
+        <button id="tabQr" type="button" class="btn" style="background:#334155;">โหมด QR Code (2D)</button>
+        <button class="btn" onclick="window.print()">พิมพ์ใบงาน (Print)</button>
+      </div>
     </div>
 
     <div class="panel no-print" style="margin-bottom:16px;">
@@ -278,40 +287,51 @@
 
     <!-- Dedicated Panel: File 02 -->
     <div class="panel no-print" style="margin-bottom:16px;border:2px solid #0284c7;background:#f8fcff;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+      <div
+        style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
         <h2 style="margin:0;color:#0369a1;">ไฟล์ 02 · Scan Mould (ยิงครั้งเดียวครบ 7 ช่อง C → I)</h2>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" id="btnNextWo" class="btn" style="padding:5px 10px;font-size:11px;background:#0f766e;">+1 เลข WO</button>
-          <button type="button" id="btnLockFields" class="btn" style="padding:5px 10px;font-size:11px;background:#475569;">ล็อกช่อง</button>
-          <button type="button" id="btnResetFields" class="btn" style="padding:5px 10px;font-size:11px;background:#dc2626;">รีเซ็ต</button>
+          <button type="button" id="btnNextWo" class="btn"
+            style="padding:5px 10px;font-size:11px;background:#0f766e;">+1 เลข WO</button>
+          <button type="button" id="btnLockFields" class="btn"
+            style="padding:5px 10px;font-size:11px;background:#475569;">ล็อกช่อง</button>
+          <button type="button" id="btnResetFields" class="btn"
+            style="padding:5px 10px;font-size:11px;background:#dc2626;">รีเซ็ต</button>
         </div>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 220px;gap:16px;align-items:center;">
+      <div style="display:flex;flex-direction:column;gap:12px;">
         <div>
-          <p class="hint">คลิกช่องว่าง <b>คอลัมน์ C</b> ในไฟล์ 02 แล้วยิง QR ด้านขวาครั้งเดียว</p>
+          <p id="hint02" class="hint">โหมด Barcode 1D: คลิกทีละช่อง (C → I) แล้วยิงแท่งบาร์โค้ดแต่ละช่องด้านล่าง</p>
           <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:8px;">
             <label style="font-size:11px;font-weight:700;color:#334155;">C: Material
-              <input id="cMat" type="text" value="220030731" autocomplete="off" style="font-size:13px;padding:6px;margin-top:2px;" />
+              <input id="cMat" type="text" value="220030731" autocomplete="off"
+                style="font-size:13px;padding:6px;margin-top:2px;" />
             </label>
             <label style="font-size:11px;font-weight:700;color:#334155;">D: Qty
-              <input id="cQty" type="text" value="60" autocomplete="off" style="font-size:13px;padding:6px;margin-top:2px;" />
+              <input id="cQty" type="text" value="60" autocomplete="off"
+                style="font-size:13px;padding:6px;margin-top:2px;" />
             </label>
             <label style="font-size:11px;font-weight:700;color:#334155;">E: Work Order
-              <input id="cWo" type="text" value="601999115" autocomplete="off" style="font-size:13px;padding:6px;margin-top:2px;" />
+              <input id="cWo" type="text" value="601999115" autocomplete="off"
+                style="font-size:13px;padding:6px;margin-top:2px;" />
             </label>
             <label style="font-size:11px;font-weight:700;color:#334155;">F: รุ่น (SAP NAME)
-              <input id="cModel" type="text" value="PERODUA" autocomplete="off" style="font-size:13px;padding:6px;margin-top:2px;" />
+              <input id="cModel" type="text" value="PERODUA" autocomplete="off"
+                style="font-size:13px;padding:6px;margin-top:2px;" />
             </label>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:8px;">
             <label style="font-size:11px;font-weight:700;color:#334155;">G: เลขเครื่อง (Press)
-              <input id="cPress" type="text" value="601" autocomplete="off" style="font-size:13px;padding:6px;margin-top:2px;" />
+              <input id="cPress" type="text" value="601" autocomplete="off"
+                style="font-size:13px;padding:6px;margin-top:2px;" />
             </label>
             <label style="font-size:11px;font-weight:700;color:#334155;">H: กะ (Shift)
-              <input id="cShift" type="text" value="A/D" autocomplete="off" style="font-size:13px;padding:6px;margin-top:2px;" />
+              <input id="cShift" type="text" value="A/D" autocomplete="off"
+                style="font-size:13px;padding:6px;margin-top:2px;" />
             </label>
             <label style="font-size:11px;font-weight:700;color:#334155;">I: ลูกค้า (Customer)
-              <input id="cCust" type="text" value="fmpd" autocomplete="off" style="font-size:13px;padding:6px;margin-top:2px;" />
+              <input id="cCust" type="text" value="fmpd" autocomplete="off"
+                style="font-size:13px;padding:6px;margin-top:2px;" />
             </label>
           </div>
         </div>
@@ -319,38 +339,48 @@
       </div>
     </div>
 
-    <!-- Dedicated Panels: File 03 & File 04 side-by-side -->
-    <div class="grid-2 no-print">
+    <!-- Dedicated Full-Width Panels: File 03 & File 04 stacked vertically -->
+    <div class="no-print" style="display:flex;flex-direction:column;gap:24px;margin-bottom:24px;">
       <div class="panel" style="border:2px solid #0f766e;background:#f0fdfa;">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <div
+          style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
           <h2 style="margin:0;color:#0f766e;">ไฟล์ 03 · ตัดคิวเจียร (COMEC OE / IAM)</h2>
-          <button type="button" id="btnCopy02To03" class="btn" style="padding:5px 10px;font-size:11px;background:#0f766e;">ดึง WO จากไฟล์ 02</button>
+          <button type="button" id="btnCopy02To03" class="btn"
+            style="padding:5px 10px;font-size:11px;background:#0f766e;">ดึง WO จากไฟล์ 02</button>
         </div>
-        <p class="hint">เปิดชีต <b>COMEC OE</b> หรือ <b>COMEC IAM</b> → คลิกช่องว่าง <b>คอลัมน์ E</b> แล้วยิง QR นี้</p>
-        <label style="display:block;font-size:11px;font-weight:700;color:#334155;margin-bottom:8px;">E: Work Order (เลข 9 หลัก)
-          <input id="g03Wo" type="text" value="601999115" autocomplete="off" style="font-size:15px;padding:8px;margin-top:3px;" />
+        <p class="hint">เปิดชีต <b>COMEC OE</b> หรือ <b>COMEC IAM</b> → คลิกช่องว่าง <b>คอลัมน์ E</b> แล้วยิงแท่งด้านล่าง</p>
+        <label style="display:block;max-width:320px;font-size:11px;font-weight:700;color:#334155;margin-bottom:10px;">E: Work Order (เลข
+          9 หลัก)
+          <input id="g03Wo" type="text" value="601999115" autocomplete="off"
+            style="font-size:15px;padding:8px;margin-top:3px;" />
         </label>
-        <div id="preview03" class="custom-preview" style="margin-top:0;border:2px solid #0f766e;"></div>
+        <div id="preview03" class="custom-preview" style="margin-top:0;border:2px solid #0f766e;padding:20px;"></div>
       </div>
 
       <div class="panel" style="border:2px solid #7c3aed;background:#f5f3ff;">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <div
+          style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
           <h2 style="margin:0;color:#6d28d9;">ไฟล์ 04 · พ่นสี / คืนช่องจอด (PAINT)</h2>
-          <button type="button" id="btnCopy02To04" class="btn" style="padding:5px 10px;font-size:11px;background:#7c3aed;">ดึงค่าจากไฟล์ 02</button>
+          <button type="button" id="btnCopy02To04" class="btn"
+            style="padding:5px 10px;font-size:11px;background:#7c3aed;">ดึงค่าจากไฟล์ 02</button>
         </div>
-        <p class="hint">คลิกช่องว่าง <b>คอลัมน์ D</b> ในไฟล์ 04 แล้วยิง QR นี้ (กรอกครบ D → G)</p>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
+        <p class="hint">คลิกช่องว่าง <b>คอลัมน์ D</b> ในไฟล์ 04 แล้วยิงแท่งที่ 1 (D→E) ต่อด้วยแท่งที่ 2 (F→G)</p>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px;">
           <label style="font-size:11px;font-weight:700;color:#334155;">D: Work Order
-            <input id="p04Wo" type="text" value="601999115" autocomplete="off" style="font-size:13px;padding:6px;margin-top:2px;" />
+            <input id="p04Wo" type="text" value="601999115" autocomplete="off"
+              style="font-size:13px;padding:6px;margin-top:2px;" />
           </label>
           <label style="font-size:11px;font-weight:700;color:#334155;">E: Material
-            <input id="p04Mat" type="text" value="220030731" autocomplete="off" style="font-size:13px;padding:6px;margin-top:2px;" />
+            <input id="p04Mat" type="text" value="220030731" autocomplete="off"
+              style="font-size:13px;padding:6px;margin-top:2px;" />
           </label>
           <label style="font-size:11px;font-weight:700;color:#334155;">F: รุ่น (Description)
-            <input id="p04Model" type="text" value="PERODUA" autocomplete="off" style="font-size:13px;padding:6px;margin-top:2px;" />
+            <input id="p04Model" type="text" value="PERODUA" autocomplete="off"
+              style="font-size:13px;padding:6px;margin-top:2px;" />
           </label>
           <label style="font-size:11px;font-weight:700;color:#334155;">G: Quantity
-            <input id="p04Qty" type="text" value="60" autocomplete="off" style="font-size:13px;padding:6px;margin-top:2px;" />
+            <input id="p04Qty" type="text" value="60" autocomplete="off"
+              style="font-size:13px;padding:6px;margin-top:2px;" />
           </label>
         </div>
         <div id="preview04" class="custom-preview" style="margin-top:0;border:2px solid #7c3aed;"></div>
@@ -590,31 +620,70 @@
         "214121", "412121", "111143", "111341", "131141", "114113", "114311", "411113", "411311", "113141",
         "114131", "311141", "411131", "211412", "211214", "211232", "2331112"
       ];
-      function toSvg(text, height = 48) {
-        const codes = [104]; // Start Code B
-        let sum = 104;
-        for (let i = 0; i < text.length; i++) {
-          const v = text.charCodeAt(i) - 32;
-          if (v < 0 || v > 94) continue;
-          codes.push(v);
-          sum += v * (i + 1);
+      function toSvg(text, height = 48, maxWidth = 260) {
+        // Auto-optimized Code 128 (Code C for >=4 consecutive digits, Code B for ASCII, SHIFT+73 for TAB \t)
+        const codes = [];
+        let i = 0;
+        let mode = null;
+        const countDigits = (pos) => {
+          let n = 0;
+          while (pos + n < text.length && text.charCodeAt(pos + n) >= 48 && text.charCodeAt(pos + n) <= 57) n++;
+          return n;
+        };
+
+        while (i < text.length) {
+          const ch = text.charCodeAt(i);
+          if (ch === 9) { // TAB (\t) -> ASCII 0x09 = Code A value 73 (use Code A latch 101 for max scanner compatibility)
+            if (mode === null) { codes.push(103); mode = 'A'; }
+            else if (mode !== 'A') { codes.push(101); mode = 'A'; }
+            codes.push(73);
+            i++;
+            continue;
+          }
+          const dCount = countDigits(i);
+          if ((mode === null && dCount >= 4) || (mode === 'C' && dCount >= 2) || (mode !== 'C' && dCount >= 4)) {
+            if (mode === null) { codes.push(105); mode = 'C'; }
+            else if (mode !== 'C') { codes.push(99); mode = 'C'; }
+            codes.push(Number(text.slice(i, i + 2)));
+            i += 2;
+            continue;
+          }
+          if (ch >= 32 && ch <= 95 && mode === 'A') {
+            codes.push(ch - 32);
+          } else if (ch >= 32 && ch <= 126) {
+            if (mode === null) { codes.push(104); mode = 'B'; }
+            else if (mode !== 'B') { codes.push(100); mode = 'B'; }
+            codes.push(ch - 32);
+          }
+          i++;
         }
+        if (codes.length === 0) codes.push(104);
+
+        let sum = codes[0];
+        for (let k = 1; k < codes.length; k++) sum += codes[k] * k;
         codes.push(sum % 103);
         codes.push(106); // Stop
 
-        const quiet = 10;
+        // Quiet zone >= 10 modules on each side (ISO 15417)
+        const quiet = 14;
         let x = quiet;
         let rects = '';
         for (const c of codes) {
           const p = PATTERNS[c];
-          for (let i = 0; i < p.length; i++) {
-            const w = Number(p[i]);
-            if (i % 2 === 0) rects += `<rect x="${x}" y="0" width="${w}" height="${height}" fill="#000"/>`;
+          for (let j = 0; j < p.length; j++) {
+            const w = Number(p[j]);
+            if (j % 2 === 0) rects += `<rect x="${x}" y="0" width="${w}" height="100" fill="#000"/>`;
             x += w;
           }
         }
         const totalW = x + quiet;
-        return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.min(240, totalW * 1.5)}" height="${height}" viewBox="0 0 ${totalW} ${height}" shape-rendering="crispEdges"><rect width="${totalW}" height="${height}" fill="#fff"/>${rects}</svg>`;
+        // Render every module as an EXACT whole number of physical screen pixels.
+        // Fractional widths (e.g. 1.6px, or Windows 125% scaling) blur the bar/space
+        // ratios and make the barcode unreadable for scanners.
+        const dpr = window.devicePixelRatio || 1;
+        const modulePx = totalW > 240 ? 2 : 3; // physical pixels per narrowest bar (keep wide codes compact for scanner FOV)
+        const cssW = (totalW * modulePx) / dpr;
+        return `<svg xmlns="http://www.w3.org/2000/svg" width="${cssW}" height="${height}" style="display:block;flex:none;" viewBox="0 0 ${totalW} 100" preserveAspectRatio="none" shape-rendering="crispEdges"><rect width="${totalW}" height="100" fill="#fff"/>${rects}</svg>`;
       }
       return { toSvg };
     })();
@@ -667,51 +736,75 @@
       },
     ];
 
+    let currentMode = 'barcode'; // 'barcode' | 'qr'
+    const tabBarcode = document.getElementById('tabBarcode');
+    const tabQr = document.getElementById('tabQr');
+    const hint02 = document.getElementById('hint02');
     const cardsEl = document.getElementById('cards');
-    cardsEl.innerHTML = TEST_ORDERS.map((order) => {
-      const mat = order.fields[0].value;
-      const qty = order.fields[1].value;
-      const wo = order.fields[2].value;
-      const model = order.fields[3].value;
-      const allInOne = `${mat}\t${qty}\t${wo}\t${model}\t${order.press}\t${order.shift}\t${order.customer}`;
-      return `
-      <div class="wo-card">
-        <div class="wo-head ${order.cls}">
-          <h3>${order.title}</h3>
-          <span class="badge">${order.badge}</span>
-        </div>
-        <div style="padding:14px 16px;background:#f0f9ff;border-bottom:1px solid #bae6fd;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;">
-          <div style="flex:1;min-width:240px;">
-            <div style="display:inline-block;background:#0284c7;color:#fff;font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;margin-bottom:6px;">
-              ยิงครั้งเดียวครบ 7 คอลัมน์ (C → D → E → F → G → H → I)
-            </div>
-            <div style="font-size:14px;font-weight:800;color:#0f172a;">
-              คลิกช่องว่าง <span style="color:#0369a1;">คอลัมน์ C</span> ในไฟล์ 02 แล้วยิง QR นี้ครั้งเดียว
-            </div>
-            <div style="font-family:Consolas,monospace;font-size:12.5px;color:#334155;margin-top:4px;line-height:1.6;">
-              C: <b>${mat}</b> &nbsp;⇥&nbsp; D: <b>${qty}</b> &nbsp;⇥&nbsp; E: <b>${wo}</b> &nbsp;⇥&nbsp; F: <b>${model}</b><br/>
-              G (เครื่อง): <b>${order.press}</b> &nbsp;⇥&nbsp; H (กะ): <b>${order.shift}</b> &nbsp;⇥&nbsp; I (ลูกค้า): <b>${order.customer}</b>
-            </div>
+
+    function renderCards() {
+      const isQr = currentMode === 'qr';
+      cardsEl.innerHTML = TEST_ORDERS.map((order) => {
+        const mat = order.fields[0].value;
+        const qty = order.fields[1].value;
+        const wo = order.fields[2].value;
+        const model = order.fields[3].value;
+        const allInOne = `${mat}\t${qty}\t${wo}\t${model}\t${order.press}\t${order.shift}\t${order.customer}`;
+        const allFields = [
+          ...order.fields,
+          { label: 'คอลัมน์ G · เลขเครื่อง (Press)', value: order.press },
+          { label: 'คอลัมน์ H · กะ (Shift)', value: order.shift },
+          { label: 'คอลัมน์ I · ลูกค้า (Customer)', value: order.customer },
+        ];
+        return `
+        <div class="wo-card">
+          <div class="wo-head ${order.cls}">
+            <h3>${order.title}</h3>
+            <span class="badge">${order.badge} · ${isQr ? 'QR 2D' : 'BARCODE 1D'}</span>
           </div>
-          <div style="background:#fff;padding:8px;border-radius:12px;border:2px solid #0284c7;">
-            ${QR.toSvg(allInOne, 172)}
-          </div>
-        </div>
-        <div class="wo-body">
-          ${order.fields.map((f) => `
-            <div class="code-box">
-              <div class="code-label">${f.label}</div>
-              <div class="code-value">${f.value}</div>
-              <div class="svg-wrap">
-                ${QR.toSvg(f.value, 120)}
-                ${CODE128.toSvg(f.value, 38)}
+          <div style="padding:14px 16px;background:#f0f9ff;border-bottom:1px solid #bae6fd;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;">
+            <div style="flex:1;min-width:240px;">
+              <div style="display:inline-block;background:#0284c7;color:#fff;font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;margin-bottom:6px;">
+                ${isQr ? 'ยิงครั้งเดียวครบ 7 คอลัมน์ (C → I) · QR 2D' : 'แบ่งยิง 2 แท่งสั้น (C→E และ F→I) · BARCODE 1D'}
+              </div>
+              <div style="font-size:14px;font-weight:800;color:#0f172a;">
+                ${isQr ? 'คลิกช่องว่าง <span style="color:#0369a1;">คอลัมน์ C</span> ในไฟล์ 02 แล้วยิง QR นี้ครั้งเดียว' : 'ยิงแท่งที่ 1 ที่ <span style="color:#0369a1;">ช่อง C</span> แล้วค่อยยิงแท่งที่ 2 ที่ <span style="color:#0369a1;">ช่อง F</span>'}
+              </div>
+              <div style="font-family:Consolas,monospace;font-size:12.5px;color:#334155;margin-top:4px;line-height:1.6;">
+                แท่ง 1: C <b>${mat}</b> ⇥ D <b>${qty}</b> ⇥ E <b>${wo}</b><br/>
+                แท่ง 2: F <b>${model}</b> ⇥ G <b>${order.press}</b> ⇥ H <b>${order.shift}</b> ⇥ I <b>${order.customer}</b>
               </div>
             </div>
-          `).join('')}
+            ${isQr ? `
+            <div style="background:#fff;padding:10px 14px;border-radius:12px;border:2px solid #0284c7;">
+              ${QR.toSvg(allInOne, 172)}
+            </div>` : `
+            <div style="display:flex;flex-direction:column;gap:56px;max-width:100%;padding:12px 0;">
+              <div style="background:#fff;padding:16px 20px;border-radius:12px;border:2px solid #0284c7;overflow-x:auto;">
+                <div style="font-size:11px;font-weight:800;color:#0369a1;margin-bottom:8px;">แท่งที่ 1 (คลิกช่อง C) · C ⇥ D ⇥ E</div>
+                ${CODE128.toSvg(`${mat}\t${qty}\t${wo}`, 66)}
+              </div>
+              <div style="background:#fff;padding:16px 20px;border-radius:12px;border:2px solid #0f766e;overflow-x:auto;">
+                <div style="font-size:11px;font-weight:800;color:#0f766e;margin-bottom:8px;">แท่งที่ 2 (คลิกช่อง F) · F ⇥ G ⇥ H ⇥ I</div>
+                ${CODE128.toSvg(`${model}\t${order.press}\t${order.shift}\t${order.customer}`, 66)}
+              </div>
+            </div>`}
+          </div>
+          <div class="wo-body" style="${isQr ? '' : 'gap:20px;'}">
+            ${(isQr ? order.fields : allFields).map((f) => `
+              <div class="code-box" style="${isQr ? '' : 'padding:16px 12px;'}">
+                <div class="code-label">${f.label}</div>
+                <div class="code-value">${f.value}</div>
+                <div class="svg-wrap">
+                  ${isQr ? QR.toSvg(f.value, 132) : CODE128.toSvg(f.value, 58)}
+                </div>
+              </div>
+            `).join('')}
+          </div>
         </div>
-      </div>
-    `;
-    }).join('');
+      `;
+      }).join('');
+    }
 
     // Separate generators for 02, 03, and 04
     const cMat = document.getElementById('cMat');
@@ -745,12 +838,39 @@
         return;
       }
       const combined02 = `${m}\t${q}\t${w}\t${d}\t${pr}\t${sh}\t${cu}`;
-      preview02.innerHTML = `
-        <div style="text-align:center;">
-          ${QR.toSvg(combined02, 168)}
-          <div style="font-size:11px;font-weight:800;color:#0369a1;margin-top:6px;">ไฟล์ 02 · คลิกช่อง C แล้วยิง</div>
-        </div>
-      `;
+      if (currentMode === 'qr') {
+        preview02.innerHTML = `
+          <div style="text-align:center;">
+            ${QR.toSvg(combined02, 168)}
+            <div style="font-size:11px;font-weight:800;color:#0369a1;margin-top:6px;">ไฟล์ 02 (QR 2D) · คลิกช่อง C แล้วยิงครั้งเดียว</div>
+          </div>
+        `;
+      } else {
+        const part1 = `${m}\t${q}\t${w}`;
+        const part2 = `${d}\t${pr}\t${sh}\t${cu}`;
+        preview02.innerHTML = `
+          <div style="display:flex;flex-direction:column;gap:64px;width:100%;padding:16px 8px;">
+            <div style="border:2px solid #0284c7;border-radius:12px;padding:18px 16px;background:#fff;text-align:center;overflow-x:auto;">
+              <div style="display:inline-block;background:#0284c7;color:#fff;font-size:11px;font-weight:800;padding:3px 10px;border-radius:999px;margin-bottom:10px;">
+                แท่งที่ 1 (คลิกช่อง C) → กรอก C, D, E
+              </div>
+              <div style="display:flex;justify-content:center;">${CODE128.toSvg(part1, 72)}</div>
+              <div style="font-family:Consolas,monospace;font-size:12.5px;color:#0f172a;margin-top:8px;font-weight:700;">
+                C: ${m} &nbsp;⇥&nbsp; D: ${q} &nbsp;⇥&nbsp; E: ${w}
+              </div>
+            </div>
+            <div style="border:2px solid #0f766e;border-radius:12px;padding:18px 16px;background:#fff;text-align:center;overflow-x:auto;">
+              <div style="display:inline-block;background:#0f766e;color:#fff;font-size:11px;font-weight:800;padding:3px 10px;border-radius:999px;margin-bottom:10px;">
+                แท่งที่ 2 (คลิกช่อง F) → กรอก F, G, H, I
+              </div>
+              <div style="display:flex;justify-content:center;">${CODE128.toSvg(part2, 72)}</div>
+              <div style="font-family:Consolas,monospace;font-size:12.5px;color:#0f172a;margin-top:8px;font-weight:700;">
+                F: ${d} &nbsp;⇥&nbsp; G: ${pr} &nbsp;⇥&nbsp; H: ${sh} &nbsp;⇥&nbsp; I: ${cu}
+              </div>
+            </div>
+          </div>
+        `;
+      }
     }
 
     function render03() {
@@ -759,12 +879,21 @@
         preview03.innerHTML = '<span style="color:#64748b;font-size:12px;">กรอกเลข WO</span>';
         return;
       }
-      preview03.innerHTML = `
-        <div style="text-align:center;">
-          ${QR.toSvg(w, 160)}
-          <div style="font-size:13px;font-weight:800;color:#0f766e;margin-top:6px;font-family:Consolas,monospace;">WO: ${w}</div>
-        </div>
-      `;
+      if (currentMode === 'qr') {
+        preview03.innerHTML = `
+          <div style="text-align:center;">
+            ${QR.toSvg(w, 160)}
+            <div style="font-size:13px;font-weight:800;color:#0f766e;margin-top:6px;font-family:Consolas,monospace;">WO: ${w}</div>
+          </div>
+        `;
+      } else {
+        preview03.innerHTML = `
+          <div style="text-align:center;padding:8px 0;">
+            ${CODE128.toSvg(w, 64)}
+            <div style="font-size:14px;font-weight:800;color:#0f766e;margin-top:6px;font-family:Consolas,monospace;">WO: ${w}</div>
+          </div>
+        `;
+      }
     }
 
     function render04() {
@@ -777,13 +906,51 @@
         return;
       }
       const combined04 = `${w}\t${m}\t${d}\t${q}`;
-      preview04.innerHTML = `
-        <div style="text-align:center;">
-          ${QR.toSvg(combined04, 160)}
-          <div style="font-size:11px;font-weight:800;color:#6d28d9;margin-top:6px;">ไฟล์ 04 · คลิกช่อง D แล้วยิง</div>
-        </div>
-      `;
+      if (currentMode === 'qr') {
+        preview04.innerHTML = `
+          <div style="text-align:center;">
+            ${QR.toSvg(combined04, 160)}
+            <div style="font-size:11px;font-weight:800;color:#6d28d9;margin-top:6px;">ไฟล์ 04 (QR 2D) · คลิกช่อง D แล้วยิงครั้งเดียว</div>
+          </div>
+        `;
+      } else {
+        const p1 = `${w}\t${m}`;
+        const p2 = `${d}\t${q}`;
+        preview04.innerHTML = `
+          <div style="display:flex;flex-direction:column;gap:64px;width:100%;padding:16px 8px;">
+            <div style="border:2px solid #7c3aed;border-radius:12px;padding:12px;background:#fff;text-align:center;overflow-x:auto;">
+              <div style="font-size:11px;font-weight:800;color:#6d28d9;margin-bottom:6px;">แท่งที่ 1 (คลิกช่อง D) → กรอก D, E</div>
+              <div style="display:flex;justify-content:center;">${CODE128.toSvg(p1, 64)}</div>
+              <div style="font-family:Consolas,monospace;font-size:12px;color:#334155;margin-top:6px;">D: ${w} ⇥ E: ${m}</div>
+            </div>
+            <div style="border:2px solid #6d28d9;border-radius:12px;padding:12px;background:#fff;text-align:center;overflow-x:auto;">
+              <div style="font-size:11px;font-weight:800;color:#6d28d9;margin-bottom:6px;">แท่งที่ 2 (คลิกช่อง F) → กรอก F, G</div>
+              <div style="display:flex;justify-content:center;">${CODE128.toSvg(p2, 64)}</div>
+              <div style="font-family:Consolas,monospace;font-size:12px;color:#334155;margin-top:6px;">F: ${d} ⇥ G: ${q}</div>
+            </div>
+          </div>
+        `;
+      }
     }
+
+    function setMode(mode) {
+      currentMode = mode;
+      const isBc = mode === 'barcode';
+      tabBarcode.style.background = isBc ? '#0f766e' : '#334155';
+      tabBarcode.style.boxShadow = isBc ? '0 0 0 2px #5eead4' : 'none';
+      tabQr.style.background = !isBc ? '#0284c7' : '#334155';
+      tabQr.style.boxShadow = !isBc ? '0 0 0 2px #7dd3fc' : 'none';
+      hint02.innerHTML = isBc
+        ? 'โหมด <b>Barcode (1D)</b>: แบ่งยิง 2 แท่งสั้นห่างกัน (แท่งที่ 1: <b>C→E</b>, แท่งที่ 2: <b>F→I</b>)'
+        : 'โหมด <b>QR Code (2D)</b>: คลิกช่องว่าง <b>คอลัมน์ C</b> ในไฟล์ 02 แล้วยิง QR ด้านล่างครั้งเดียวครบ 7 ช่อง';
+      render02();
+      render03();
+      render04();
+      renderCards();
+    }
+
+    tabBarcode.addEventListener('click', () => setMode('barcode'));
+    tabQr.addEventListener('click', () => setMode('qr'));
 
     const inputs02 = [cMat, cQty, cWo, cModel, cPress, cShift, cCust];
     const allEditableInputs = [...inputs02, g03Wo, p04Wo, p04Mat, p04Model, p04Qty];
@@ -836,9 +1003,16 @@
       render04();
     });
 
-    render02();
-    render03();
-    render04();
+    setMode('barcode');
+
+    // Re-render when Windows scaling / browser zoom changes so bars stay pixel-exact
+    let lastDpr = window.devicePixelRatio;
+    window.addEventListener('resize', () => {
+      if (window.devicePixelRatio !== lastDpr) {
+        lastDpr = window.devicePixelRatio;
+        setMode(currentMode);
+      }
+    });
 
     // Live scanner tester
     const scanInput = document.getElementById('scanTestInput');

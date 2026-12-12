@@ -256,21 +256,21 @@ def run():
     def observe_finishing_priorities():
         while not stopping.is_set():
             server.finishing.refresh()
-            stopping.wait(3)
+            stopping.wait(1.5)
     finishing_worker=threading.Thread(target=observe_finishing_priorities,daemon=True)
     finishing_worker.start()
     def observe_saved_scans():
         while not stopping.is_set():
             try:server.incoming.poll(server.excel)
             except (pyodbc.Error,OSError,ValueError,RuntimeError,TypeError):pass
-            stopping.wait(2)
+            stopping.wait(1)
     scan_worker=threading.Thread(target=observe_saved_scans,daemon=True)
     scan_worker.start()
     def observe_paint_scans():
         while not stopping.is_set():
             try:server.releases.queue.poll(server.excel)
             except (pyodbc.Error,OSError,ValueError,RuntimeError,TypeError):pass
-            stopping.wait(2)
+            stopping.wait(1)
     paint_worker=threading.Thread(target=observe_paint_scans,daemon=True)
     paint_worker.start()
     def write_position_instructions():
@@ -285,7 +285,7 @@ def run():
             except (pyodbc.Error,OSError,ValueError,RuntimeError,TypeError):pass
             try:server.excel_writeback.tick()
             except (pyodbc.Error,OSError,ValueError,RuntimeError,TypeError):pass
-            stopping.wait(2)
+            stopping.wait(1)
     excel_worker=threading.Thread(target=write_position_instructions,daemon=True)
     excel_worker.start()
     try:

@@ -31,6 +31,8 @@ _CACHE_LOCK = threading.Lock()
 _LAST_SNAPSHOT = None
 _LAST_MTIME = 0
 _STICKY_LIVE_ROWS = {}
+_ROW_SETTLE = {}  # (source, sheet, row_num) -> (fingerprint, first_seen_ts)
+_SETTLE_SECONDS = 0.8
 
 
 def coauthor_mode_enabled():
@@ -172,6 +174,26 @@ def _build_record(row_num, cells, source, sheet, observations):
         return None
     elif source == 'station1' and row_num >= 18095 and not desc:
         return None
+    if source == 'station1' and row_num >= 18095 and not (cells.get('M') or {}).get('value'):
+        fp = tuple((col, str((cells.get(col) or {}).get('value') or '')) for col in 'CDEFGHI')
+        key = (source, sheet, row_num)
+        now = time.time()
+        prev = _ROW_SETTLE.get(key)
+        if prev is None or prev[0] != fp:
+            _ROW_SETTLE[key] = (fp, now)
+            return None
+        if now - prev[1] < _SETTLE_SECONDS:
+            return None
+    if source == 'paint' and row_num >= 24:
+        fp = tuple((col, str((cells.get(col) or {}).get('value') or '')) for col in 'DEFG')
+        key = (source, sheet, row_num)
+        now = time.time()
+        prev = _ROW_SETTLE.get(key)
+        if prev is None or prev[0] != fp:
+            _ROW_SETTLE[key] = (fp, now)
+            return None
+        if now - prev[1] < _SETTLE_SECONDS:
+            return None
     rec = {
         'row': row_num,
         'workOrder': wo,
