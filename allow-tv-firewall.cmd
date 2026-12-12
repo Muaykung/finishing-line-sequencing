@@ -1,0 +1,2 @@
+@echo off
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Start-Process powershell -Verb RunAs -ArgumentList '-NoProfile -ExecutionPolicy Bypass -Command \"New-NetFirewallRule -DisplayName ''Finishing Line TV (Port 4190)'' -Direction Inbound -Protocol TCP -LocalPort 4190 -Action Allow -Profile Any -ErrorAction SilentlyContinue; Write-Host ''Port 4190 Opened OK!'' -ForegroundColor Green; Start-Sleep -Seconds 3\"'"

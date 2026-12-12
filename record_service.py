@@ -40,6 +40,12 @@ class RecordHandler(BaseHTTPRequestHandler):
             url=urlsplit(self.path);parts=url.path.split('/')
             query=parse_qs(url.query,keep_blank_values=True)
             if self.command=='POST':
+                if url.path=='/api/parking/open-all-available':
+                    if query:raise ValueError('Invalid query')
+                    if self.headers.get('Content-Type','').split(';')[0]!='application/json':return self.reply(415,{'error':'JSON required'})
+                    size=int(self.headers.get('Content-Length','0'))
+                    if not 0<size<=4096:raise ValueError('Invalid size')
+                    return self.reply(200,self.server.parking.open_all_available(json.loads(self.rfile.read(size))))
                 if len(parts)!=5 or parts[1:3]!=['api','parking'] or parts[4] not in ('initial-check','retry-write-m','supervisor-release'):return self.reply(405,{'error':'Only initial checks or supervisor actions can be saved in this phase.'})
                 if query:raise ValueError('Invalid query')
                 if self.headers.get('Content-Type','').split(';')[0]!='application/json':return self.reply(415,{'error':'JSON required'})

@@ -168,6 +168,26 @@ class ParkingStore:
             audit=db.execute("INSERT INTO dbo.ParkingAudit (PositionId,LoadId,Action,PositionVersion,Reason,ReportedBy,ServiceAccount,RequestId,BeforeState,AfterState) OUTPUT INSERTED.AuditId VALUES (?,?,'initial-confirmed',?,?,?,?,?,?,?)",position,load_id,version,value['reason'],value['reportedBy'],getpass.getuser(),value['requestId'],json.dumps(before,ensure_ascii=False),json.dumps(after,ensure_ascii=False)).fetchone()[0]
         return {'positionId':position,'version':version,'auditId':audit,'storage':'sqlserver'}
 
+    def open_all_available(self,payload):
+        if not isinstance(payload,dict):payload={}
+        reported_by=str(payload.get('reportedBy') or 'Supervisor').strip()[:80] or 'Supervisor'
+        reason=str(payload.get('reason') or 'Bulk open all unchecked bays as available').strip()[:240] or 'Bulk open all unchecked bays as available'
+        with connect(self.database) as db:
+            result=db.execute("DECLARE @r int; EXEC @r=sys.sp_getapplock @Resource='TrolleyParkingInitialCheck',@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=10000; SELECT @r;").fetchone()[0]
+            if result<0:raise RuntimeError('Parking service is busy')
+            rows=db.execute("SELECT p.PositionId,p.State,p.Version FROM dbo.ParkingPositions p WITH (UPDLOCK,HOLDLOCK) WHERE p.State='needs-check' AND NOT EXISTS (SELECT 1 FROM dbo.ParkingAssignments a WHERE a.PositionId=p.PositionId AND a.EndedAt IS NULL) ORDER BY p.Lane,p.PositionNumber").fetchall()
+            opened=[]
+            svc=getpass.getuser()
+            for pos,state,ver in rows:
+                new_ver=ver+1
+                req_id=str(uuid.uuid4())
+                db.execute("UPDATE dbo.ParkingPositions SET State='available',Version=?,UpdatedAt=SYSUTCDATETIME(),LastConfirmedAt=SYSUTCDATETIME() WHERE PositionId=?",new_ver,pos)
+                before={'status':state,'version':ver}
+                after={'status':'available','version':new_ver,'loadId':None,'load':None,'bulkOpen':True}
+                db.execute("INSERT INTO dbo.ParkingAudit (PositionId,LoadId,Action,PositionVersion,Reason,ReportedBy,ServiceAccount,RequestId,BeforeState,AfterState) VALUES (?,NULL,'initial-confirmed',?,?,?,?,?,?,?)",pos,new_ver,reason,reported_by,svc,req_id,json.dumps(before,ensure_ascii=False),json.dumps(after,ensure_ascii=False))
+                opened.append(pos)
+        return {'openedCount':len(opened),'positions':opened,'storage':'sqlserver'}
+
     def retry_write_m(self,position,payload):
         value=validate_supervisor_action(position,payload)
         with connect(self.database) as db:

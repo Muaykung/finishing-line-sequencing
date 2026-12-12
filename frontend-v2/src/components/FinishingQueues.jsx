@@ -48,7 +48,7 @@ export default function FinishingQueues({
 
   const renderQueueCard = (title, code, items) => {
     const nextItem = items[0];
-    const following = items.slice(1, compactTv ? 4 : 5);
+    const following = items.slice(1, 11);
     const isOe = code === 'OE';
     const headerTone = isOe
       ? 'bg-gradient-to-r from-[#005f87] to-[#0089c4] text-white'
@@ -86,7 +86,7 @@ export default function FinishingQueues({
           className={[
             'flex-1 min-h-0 flex flex-col',
             compactTv
-              ? 'p-3 justify-center overflow-hidden'
+              ? 'p-2.5 justify-start overflow-y-auto'
               : items.length === 0
                 ? 'p-4 justify-center'
                 : 'p-4 justify-start overflow-y-auto',
@@ -100,7 +100,7 @@ export default function FinishingQueues({
           ) : items.length === 0 ? (
             <p className="text-sm font-medium text-slate-600">{t.finishingEmptyLine}</p>
           ) : compactTv ? (
-            <div className="grid grid-cols-1 xl:grid-cols-[1.15fr_1fr] gap-2.5 items-stretch h-full min-h-0">
+            <div className="grid grid-cols-1 xl:grid-cols-[0.68fr_1.75fr] gap-2 items-stretch h-full min-h-0">
               {nextItem && (
                 <button
                   type="button"
@@ -133,25 +133,28 @@ export default function FinishingQueues({
               )}
 
               {following.length > 0 ? (
-                <ol className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-slate-50/50 flex flex-col justify-center overflow-hidden">
+                <ol className="grid grid-flow-col grid-rows-5 auto-cols-fr gap-1.5 rounded-xl border border-slate-200 bg-slate-50/50 p-1.5 overflow-hidden">
                   {following.map((item, idx) => (
-                    <li key={`${item.positionId}-${item.workOrder}-${idx}`}>
+                    <li
+                      key={`${item.positionId}-${item.workOrder}-${idx}`}
+                      className="min-w-0 rounded-lg border border-slate-200/80 bg-white flex items-center"
+                    >
                       <button
                         type="button"
                         onClick={() => onLocatePosition(item.positionId)}
-                        className="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-left text-xs hover:bg-sky-50 transition-colors"
+                        className="w-full h-full min-w-0 flex items-center justify-between gap-1 px-2 py-1 text-left text-xs hover:bg-sky-50 transition-colors"
                       >
-                        <div className="min-w-0 flex items-center gap-1.5">
+                        <div className="min-w-0 flex items-center gap-1">
                           <span className="font-extrabold text-slate-900 tabular-nums shrink-0">
-                            #{idx + 2} · {item.positionId}
+                            #{idx + 2}·{item.positionId}
                           </span>
                           <span className="truncate font-semibold text-slate-700">
                             {extractModelLabel(item.description) || item.workOrder}
                           </span>
                           {renderRouteBadge(item, true)}
                         </div>
-                        <span className="text-[11px] font-semibold text-slate-500 tabular-nums shrink-0">
-                          WO {item.workOrder}
+                        <span className="text-[10px] font-semibold text-slate-500 tabular-nums shrink-0">
+                          {item.workOrder}
                         </span>
                       </button>
                     </li>

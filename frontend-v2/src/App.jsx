@@ -4,6 +4,7 @@ import {
   fetchExcelWritebackStatus,
   fetchFinishingQueues,
   fetchParkingSnapshot,
+  openAllAvailableBays,
 } from './api/trolleyApi';
 import { formatBangkokTime, MESSAGES } from './i18n';
 import ParkingBoard from './components/ParkingBoard';
@@ -88,21 +89,38 @@ export default function App() {
     }
   }, []);
 
+  const serverOffsetRef = useRef(0);
+
+  useEffect(() => {
+    if (finishing?.checkedAt) {
+      const serverTs = Date.parse(finishing.checkedAt);
+      if (Number.isFinite(serverTs)) {
+        serverOffsetRef.current = serverTs - Date.now();
+      }
+    }
+  }, [finishing?.checkedAt]);
+
   useEffect(() => {
     if (!tvMode) return;
     const tick = () => {
-      setClockText(
-        new Intl.DateTimeFormat('en-GB', {
-          timeZone: 'Asia/Bangkok',
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-          hour12: false,
-        }).format(new Date())
-      );
+      const now = new Date(Date.now() + serverOffsetRef.current);
+      const dateStr = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Bangkok',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      }).format(now);
+      const timeStr = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Bangkok',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+      }).format(now);
+      setClockText(`${dateStr} · ${timeStr}`);
     };
     tick();
-    const id = setInterval(tick, 1000);
+    const id = setInterval(tick, 500);
     const onKey = (e) => {
       if (e.key === 'Escape' && !isTvGateway) setTvMode(false);
     };
@@ -181,6 +199,40 @@ export default function App() {
     [lang]
   );
 
+  const [bulkOpening, setBulkOpening] = useState(false);
+
+  const needsCheckCount = useMemo(() => {
+    if (!parking?.positions) return 0;
+    return parking.positions.filter((p) => p.status === 'needs-check').length;
+  }, [parking]);
+
+  const handleOpenAllAvailable = async () => {
+    if (bulkOpening || needsCheckCount === 0) return;
+    const ok = window.confirm(
+      lang === 'en'
+        ? `Mark all ${needsCheckCount} unchecked bays as Available? (Occupied and reserved bays will NOT be changed.)`
+        : `ยืนยันเปิดช่องที่ยังไม่ตรวจทั้งหมด ${needsCheckCount} ช่อง เป็น "ช่องว่าง" หรือไม่?\n(ช่องที่มีรถเข็นจอด/จองไว้จะไม่ถูกแตะต้อง)`
+    );
+    if (!ok) return;
+    setBulkOpening(true);
+    try {
+      const res = await openAllAvailableBays({
+        reportedBy: 'Supervisor',
+        reason: 'เปิดช่องว่างทั้งหมดพร้อมกันจากหน้าเว็บ',
+      });
+      await loadAll(false, true);
+      setToastText(
+        lang === 'en'
+          ? `Opened ${res.openedCount || 0} available bays`
+          : `เปิดช่องว่างทั้งหมด ${res.openedCount || 0} ช่องเรียบร้อยแล้ว`
+      );
+    } catch (err) {
+      setToastText(err.message || (lang === 'en' ? 'Failed to open bays' : 'เปิดช่องว่างไม่สำเร็จ'));
+    } finally {
+      setBulkOpening(false);
+    }
+  };
+
   useEffect(() => {
     if (!toastText) return;
     const id = setTimeout(() => setToastText(''), 2400);
@@ -189,10 +241,22 @@ export default function App() {
 
   useEffect(() => {
     loadAll(true);
-    const timer = setInterval(() => {
-      loadAll(false);
-    }, 2000);
-    return () => clearInterval(timer);
+    let timeoutId = null;
+    let cancelled = false;
+    const scheduleNext = () => {
+      const nowMs = Date.now() + serverOffsetRef.current;
+      const delay = Math.max(1000, 10000 - (nowMs % 10000));
+      timeoutId = setTimeout(async () => {
+        if (cancelled) return;
+        await loadAll(false);
+        if (!cancelled) scheduleNext();
+      }, delay);
+    };
+    scheduleNext();
+    return () => {
+      cancelled = true;
+      if (timeoutId) clearTimeout(timeoutId);
+    };
   }, [loadAll]);
 
   useEffect(() => {
@@ -307,8 +371,9 @@ export default function App() {
                 <span className="inline-flex items-center gap-2 rounded-lg border border-sky-400/40 bg-sky-950/60 px-3 py-1.5 text-xs font-bold text-sky-200">
                   {t.tvReadOnlyBadge}
                 </span>
-                <span className="rounded-lg border border-white/20 bg-slate-950/50 px-3 py-1.5 text-sm font-extrabold text-white tabular-nums">
-                  {clockText} BKK
+                <span className="inline-flex items-center gap-2 rounded-lg border border-emerald-400/40 bg-slate-950/60 px-3.5 py-1.5 text-sm sm:text-base font-extrabold text-white tabular-nums shadow-xs">
+                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
+                  {clockText} {lang === 'th' ? 'น.' : 'BKK'}
                 </span>
                 <button
                   type="button"
@@ -347,6 +412,23 @@ export default function App() {
                   />
                   {excelBadge.text}
                 </span>
+
+                {needsCheckCount > 0 && (
+                  <button
+                    type="button"
+                    disabled={bulkOpening}
+                    onClick={handleOpenAllAvailable}
+                    className="min-h-[40px] rounded-lg border border-emerald-400/50 bg-emerald-600 px-3.5 text-xs sm:text-sm font-bold text-white hover:bg-emerald-500 disabled:opacity-50 active:scale-95 transition-all"
+                  >
+                    {bulkOpening
+                      ? lang === 'en'
+                        ? 'Opening...'
+                        : 'กำลังเปิดช่อง...'
+                      : lang === 'en'
+                        ? `Open All Free (${needsCheckCount})`
+                        : `เปิดช่องว่างทั้งหมด (${needsCheckCount})`}
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -556,9 +638,33 @@ export default function App() {
           <span className="font-medium text-slate-700">
             {parking?.storage === 'sqlserver' ? t.sqlConnected : t.sqlError}
           </span>
-          <span className="tabular-nums">
-            {t.lastUpdated}: {formatBangkokTime(parking?.checkedAt, lang)}
-          </span>
+          <button
+            type="button"
+            onClick={() => loadAll(false, true)}
+            disabled={refreshing}
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:border-sky-400 hover:bg-sky-50 hover:text-sky-800 disabled:opacity-70 transition-colors tabular-nums"
+          >
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className={refreshing ? 'animate-spin text-sky-600' : 'text-slate-500'}
+              aria-hidden="true"
+            >
+              <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+              <path d="M21 3v5h-5" />
+            </svg>
+            <span>
+              {refreshing
+                ? t.refreshing
+                : `${t.lastUpdated}: ${formatBangkokTime(parking?.checkedAt, lang)}`}
+            </span>
+          </button>
         </div>
       </footer>
 

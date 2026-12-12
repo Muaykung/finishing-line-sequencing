@@ -141,6 +141,13 @@ export function saveFinishingSettings(payload) {
   });
 }
 
+export function openAllAvailableBays(payload = {}) {
+  return requestJson('/api/parking/open-all-available', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
 export function extractModelLabel(description) {
   if (!description || typeof description !== 'string') return '';
   const match = description.match(/\bDB\s?\d{3,5}[A-Z]?\b/i);
