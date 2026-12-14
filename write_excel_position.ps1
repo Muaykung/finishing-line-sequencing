@@ -9,7 +9,7 @@ function Cell-Text($cell){return [Convert]::ToString($cell.Value2,[Globalization
 try {
  $parkingJob=[Console]::In.ReadToEnd()|ConvertFrom-Json
  $parkingRow=[int]$parkingJob.row;$parkingPosition=[string]$parkingJob.position
- if($parkingRow -lt 2 -or $parkingRow -gt 1048576 -or $parkingPosition -notmatch '^[AB]([1-9]|1[0-9]|2[0-5])$' -or $parkingJob.sheet -cne 'Scan Mould' -or [IO.Path]::GetExtension($parkingJob.path) -ine '.xlsx'){throw 'invalid-job'}
+ if($parkingRow -lt 2 -or $parkingRow -gt 1048576 -or $parkingPosition -notmatch '^(A([1-9]|1[0-9]|20)|[BC]([1-9]|1[0-6]))$' -or $parkingJob.sheet -cne 'Scan Mould' -or [IO.Path]::GetExtension($parkingJob.path) -ine '.xlsx'){throw 'invalid-job'}
  # Do not ask Excel to open an OS-locked file: some Excel versions can wait on a hidden prompt.
  try{$parkingProbe=[IO.File]::Open([string]$parkingJob.path,[IO.FileMode]::Open,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None);$parkingProbe.Dispose()}catch{throw 'workbook-locked'}
  $parkingExistingExcel=@(Get-Process EXCEL -ErrorAction SilentlyContinue | ForEach-Object Id)

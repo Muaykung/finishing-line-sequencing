@@ -291,7 +291,7 @@ function Write-ColumnM($map, $job) {
     $wb = $entry.wb
     $targetRow = [int]$job.row
     $targetPos = [string]$job.position
-    if ($targetRow -lt 2 -or $targetRow -gt 1048576 -or $targetPos -notmatch '^[AB]([1-9]|1[0-9]|2[0-5])$') {
+    if ($targetRow -lt 2 -or $targetRow -gt 1048576 -or $targetPos -notmatch '^(A([1-9]|1[0-9]|20)|[BC]([1-9]|1[0-6]))$') {
         return @{ ok = $true; status = 'review'; reason = 'invalid-job' }
     }
     if ($wb.ReadOnly) {

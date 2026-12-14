@@ -17,7 +17,7 @@ CREATE TABLE dbo.ParkingPositions (
  UpdatedAt datetimeoffset(6) NOT NULL DEFAULT (CONVERT(datetimeoffset(6),SYSUTCDATETIME())),
  LastConfirmedAt datetimeoffset(6) NULL,
  CONSTRAINT UQ_ParkingLaneNumber UNIQUE(Lane,PositionNumber),
- CONSTRAINT CK_ParkingIdentity CHECK(Lane COLLATE Latin1_General_100_BIN2 IN ('A','B') AND PositionNumber BETWEEN 1 AND 25 AND PositionId COLLATE Latin1_General_100_BIN2=Lane+CONVERT(varchar(2),PositionNumber)),
+ CONSTRAINT CK_ParkingIdentity CHECK(Lane COLLATE Latin1_General_100_BIN2 IN ('A','B','C') AND PositionNumber BETWEEN 1 AND 25 AND PositionId COLLATE Latin1_General_100_BIN2=Lane+CONVERT(varchar(2),PositionNumber)),
  CONSTRAINT CK_ParkingState CHECK(State IN ('needs-check','available','reserved','occupied')),
  CONSTRAINT CK_ParkingVersion CHECK(Version>=0),
  CONSTRAINT CK_ParkingAvailable CHECK(State<>'available' OR LastConfirmedAt IS NOT NULL));
@@ -67,16 +67,32 @@ CREATE TABLE dbo.ParkingAudit (
  CONSTRAINT CK_ParkingAuditJson CHECK(ISJSON(BeforeState)=1 AND ISJSON(AfterState)=1));
 """
 
-POSITION_IDS = tuple(lane+str(n) for n in range(1,26) for lane in 'AB')
+ACTIVE_LANE_SQL = "((p.Lane='A' AND p.PositionNumber BETWEEN 1 AND 20) OR (p.Lane IN ('B','C') AND p.PositionNumber BETWEEN 1 AND 16))"
+POSITION_IDS = (
+    tuple('A' + str(n) for n in range(1, 21))
+    + tuple('B' + str(n) for n in range(1, 17))
+    + tuple('C' + str(n) for n in range(1, 17))
+)
 
 def valid_position(value):
-    return isinstance(value,str) and re.fullmatch(r'[AB](?:[1-9]|1[0-9]|2[0-5])',value) is not None
+    return isinstance(value,str) and re.fullmatch(r'(?:A(?:[1-9]|1[0-9]|20)|[BC](?:[1-9]|1[0-6]))',value) is not None
 
 def initialize_parking(db):
     # Serialize additive setup across processes without resetting any record.
     result=db.execute("DECLARE @r int; EXEC @r=sys.sp_getapplock @Resource='TrolleyParkingSchema',@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=15000; SELECT @r;").fetchone()[0]
     if result<0:raise RuntimeError('Parking schema is busy')
     db.execute(PARKING_SCHEMA)
+    # Upgrade existing CK_ParkingIdentity constraint to allow Lane C (52-bay factory floor layout).
+    db.execute("""IF EXISTS(
+        SELECT 1 FROM sys.check_constraints
+        WHERE name=N'CK_ParkingIdentity' AND parent_object_id=OBJECT_ID(N'dbo.ParkingPositions')
+          AND definition NOT LIKE N'%' + CHAR(39) + N'C' + CHAR(39) + N'%'
+    )
+    BEGIN
+        ALTER TABLE dbo.ParkingPositions DROP CONSTRAINT CK_ParkingIdentity;
+        ALTER TABLE dbo.ParkingPositions ADD CONSTRAINT CK_ParkingIdentity
+          CHECK(Lane COLLATE Latin1_General_100_BIN2 IN ('A','B','C') AND PositionNumber BETWEEN 1 AND 25 AND PositionId COLLATE Latin1_General_100_BIN2=Lane+CONVERT(varchar(2),PositionNumber));
+    END""")
     for position in POSITION_IDS:
         db.execute('IF NOT EXISTS(SELECT 1 FROM dbo.ParkingPositions WITH (UPDLOCK,HOLDLOCK) WHERE PositionId=?) INSERT INTO dbo.ParkingPositions (PositionId,Lane,PositionNumber) VALUES (?,?,?)',position,position,position[0],int(position[1:]))
 
@@ -102,8 +118,9 @@ class ParkingStore:
               LEFT JOIN dbo.ParkingLoads AS l ON l.LoadId=a.LoadId
               LEFT JOIN dbo.ExcelPositionWrites AS w ON w.AssignmentId=a.AssignmentId
               LEFT JOIN dbo.ParkingAudit evidence ON evidence.PositionId=p.PositionId AND evidence.PositionVersion=p.Version
-              ORDER BY p.PositionNumber,p.Lane''').fetchall()
-        if len(rows)!=50 or {r[0] for r in rows}!=set(POSITION_IDS):
+              WHERE ((p.Lane='A' AND p.PositionNumber BETWEEN 1 AND 20) OR (p.Lane IN ('B','C') AND p.PositionNumber BETWEEN 1 AND 16))
+              ORDER BY p.Lane,p.PositionNumber''').fetchall()
+        if len(rows)!=len(POSITION_IDS) or {r[0] for r in rows}!=set(POSITION_IDS):
             raise RuntimeError('Parking inventory is incomplete')
         positions=[];uncertain=False
         for r in rows:
@@ -175,7 +192,7 @@ class ParkingStore:
         with connect(self.database) as db:
             result=db.execute("DECLARE @r int; EXEC @r=sys.sp_getapplock @Resource='TrolleyParkingInitialCheck',@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=10000; SELECT @r;").fetchone()[0]
             if result<0:raise RuntimeError('Parking service is busy')
-            rows=db.execute("SELECT p.PositionId,p.State,p.Version FROM dbo.ParkingPositions p WITH (UPDLOCK,HOLDLOCK) WHERE p.State='needs-check' AND NOT EXISTS (SELECT 1 FROM dbo.ParkingAssignments a WHERE a.PositionId=p.PositionId AND a.EndedAt IS NULL) ORDER BY p.Lane,p.PositionNumber").fetchall()
+            rows=db.execute("SELECT p.PositionId,p.State,p.Version FROM dbo.ParkingPositions p WITH (UPDLOCK,HOLDLOCK) WHERE p.State='needs-check' AND ((p.Lane='A' AND p.PositionNumber BETWEEN 1 AND 20) OR (p.Lane IN ('B','C') AND p.PositionNumber BETWEEN 1 AND 16)) AND NOT EXISTS (SELECT 1 FROM dbo.ParkingAssignments a WHERE a.PositionId=p.PositionId AND a.EndedAt IS NULL) ORDER BY p.Lane,p.PositionNumber").fetchall()
             opened=[]
             svc=getpass.getuser()
             for pos,state,ver in rows:

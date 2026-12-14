@@ -1,4 +1,4 @@
-# Live SharePoint Co-Authoring Bridge via already-open Microsoft 365 Excel Desktop.
+﻿# Live SharePoint Co-Authoring Bridge via already-open Microsoft 365 Excel Desktop.
 # Enumerates ALL visible/minimized Excel Desktop windows via AccessibleObjectFromWindow (OBJID_NATIVEOM)
 # so it always finds SharePoint Co-Authoring workbooks even if multiple Excel instances exist.
 param(
@@ -210,7 +210,7 @@ try {
         $job = [Console]::In.ReadToEnd() | ConvertFrom-Json
         $targetRow = [int]$job.row
         $targetPos = [string]$job.position
-        if ($targetRow -lt 2 -or $targetRow -gt 1048576 -or $targetPos -notmatch '^[AB]([1-9]|1[0-9]|2[0-5])$') {
+        if ($targetRow -lt 2 -or $targetRow -gt 1048576 -or $targetPos -notmatch '^(A([1-9]|1[0-9]|20)|[BC]([1-9]|1[0-6]))$') {
             @{ ok = $true; status = 'review'; reason = 'invalid-job' } | ConvertTo-Json -Compress
             exit 0
         }

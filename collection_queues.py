@@ -141,7 +141,7 @@ def _route(routes,wo,material):
 
 
 def build_collection(positions,jobs,routes,default_line=None,common_policy='balance'):
-    if not isinstance(jobs,list) or len(jobs)>50 or not isinstance(positions,list) or len(positions)>50:raise ValueError('Collection limit exceeded')
+    if not isinstance(jobs,list) or len(jobs)>60 or not isinstance(positions,list) or len(positions)>60:raise ValueError('Collection limit exceeded')
     indexed={};duplicates=set()
     for job in jobs:
         if not isinstance(job,dict):raise ValueError('Invalid source job')
@@ -153,7 +153,7 @@ def build_collection(positions,jobs,routes,default_line=None,common_policy='bala
         assignment=position.get('assignment')
         if not assignment or position.get('status') not in ('occupied','reserved'):continue
         if position.get('status')=='reserved' and (assignment.get('automatic') is not True or assignment.get('instruction',{}).get('status')!='saved'):continue
-        if not re.fullmatch('[AB](?:[1-9]|1[0-9]|2[0-5])',position.get('id','')):raise ValueError('Invalid position')
+        if not re.fullmatch(r'(?:A(?:[1-9]|1[0-9]|20)|[BC](?:[1-9]|1[0-6]))',position.get('id','')):raise ValueError('Invalid position')
         identity=assignment.get('id')
         if not isinstance(identity,str) or identity in seen:raise ValueError('Duplicate assignment')
         seen.add(identity);wo=assignment.get('workOrder');material=assignment.get('materialCode')

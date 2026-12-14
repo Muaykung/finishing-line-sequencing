@@ -96,8 +96,9 @@ class AutomaticAllocation:
             available=db.execute("""SELECT p.PositionId,p.Lane,p.PositionNumber,p.Version
               FROM dbo.ParkingPositions p WITH (UPDLOCK,HOLDLOCK)
               WHERE p.State='available' AND p.LastConfirmedAt IS NOT NULL
+                AND ((p.Lane='A' AND p.PositionNumber BETWEEN 1 AND 20) OR (p.Lane IN ('B','C') AND p.PositionNumber BETWEEN 1 AND 16))
                 AND NOT EXISTS(SELECT 1 FROM dbo.ParkingAssignments a WHERE a.PositionId=p.PositionId AND a.EndedAt IS NULL)
-              ORDER BY p.PositionNumber,p.Lane""").fetchall()
+              ORDER BY p.Lane,p.PositionNumber""").fetchall()
             anchors=db.execute("""SELECT p.PositionId,p.Lane,p.PositionNumber,p.Version,l.MaterialCode,l.Description
               FROM dbo.ParkingPositions p JOIN dbo.ParkingAssignments a ON a.PositionId=p.PositionId
               JOIN dbo.ParkingLoads l ON l.LoadId=a.LoadId

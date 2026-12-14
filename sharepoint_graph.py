@@ -436,7 +436,7 @@ class SharePointGraphClient:
         position = str(job.get('position', ''))
         sheet = str(job.get('sheet', ''))
         expected = job.get('record') or {}
-        if row < 2 or row > 1048576 or not re.fullmatch(r'[AB]([1-9]|1[0-9]|2[0-5])', position) or sheet != 'Scan Mould':
+        if row < 2 or row > 1048576 or not re.fullmatch(r'(?:A(?:[1-9]|1[0-9]|20)|[BC](?:[1-9]|1[0-6]))', position) or sheet != 'Scan Mould':
             return {'status': 'review', 'reason': 'invalid-job'}
         source_cells = expected.get('sourceCells')
         if not isinstance(source_cells, dict) or len(source_cells) != 12:

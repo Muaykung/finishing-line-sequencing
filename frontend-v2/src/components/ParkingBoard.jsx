@@ -128,8 +128,11 @@ export default function ParkingBoard({
   const laneB = positions
     .filter((p) => p.lane === 'B')
     .sort((a, b) => a.number - b.number);
+  const laneC = positions
+    .filter((p) => p.lane === 'C')
+    .sort((a, b) => a.number - b.number);
 
-  const total = positions.length || 50;
+  const total = positions.length || 52;
   const availCount = counts.available ?? 0;
   const resCount = counts.reserved ?? 0;
   const occCount = counts.occupied ?? 0;
@@ -154,11 +157,14 @@ export default function ParkingBoard({
     .filter((x) => x.hours !== null && x.hours >= 12)
     .sort((a, b) => b.hours - a.hours);
 
-  const renderLane = (lanePositions, title, laneCode) => {
+  const renderLane = (lanePositions, title, laneCode, gridColsClass) => {
     const laneBadgeColor =
       laneCode === 'A'
         ? 'bg-[#00a8e8] text-slate-950'
-        : 'bg-sky-300 text-slate-950';
+        : laneCode === 'B'
+        ? 'bg-sky-300 text-slate-950'
+        : 'bg-teal-300 text-slate-950';
+    const maxNum = lanePositions.length ? lanePositions[lanePositions.length - 1].number : laneCode === 'A' ? 20 : 16;
 
     return (
       <div className={tvMode ? 'space-y-1' : 'space-y-2'}>
@@ -175,39 +181,20 @@ export default function ParkingBoard({
             </span>
             <h3 className={[tvMode ? 'text-xs' : 'text-sm', 'font-bold text-white tracking-tight'].join(' ')}>
               {title}{' '}
-              <span className="font-medium text-slate-400">
+              <span className="font-medium text-slate-300">
                 ({lanePositions.length} {t.positionsUnit})
               </span>
             </h3>
           </div>
           <span className="text-[11px] font-semibold text-slate-400 tabular-nums">
-            {laneCode}1 .. {laneCode}25
+            {laneCode}1 .. {laneCode}{maxNum}
           </span>
         </div>
 
-        {/* Full-width aligned 5-zone markers directly over columns 1-5 .. 21-25 */}
         <div
           className={[
-            'hidden xl:grid xl:grid-cols-5 text-center font-bold text-sky-200/80 tabular-nums',
-            tvMode ? 'gap-1 text-[10px]' : 'gap-1.5 text-[11px]',
-          ].join(' ')}
-        >
-          {ZONE_RANGES.map((z) => (
-            <span
-              key={z}
-              className={[
-                'rounded-md border border-white/10 bg-white/5 tracking-wide',
-                tvMode ? 'py-0' : 'py-0.5',
-              ].join(' ')}
-            >
-              {laneCode}{z}
-            </span>
-          ))}
-        </div>
-
-        <div
-          className={[
-            'grid grid-cols-5 sm:grid-cols-5 md:grid-cols-10 xl:grid-cols-[repeat(25,minmax(0,1fr))]',
+            'grid',
+            gridColsClass,
             tvMode ? 'gap-1' : 'gap-1.5',
           ].join(' ')}
         >
@@ -230,7 +217,7 @@ export default function ParkingBoard({
                 aria-label={`${pos.id}, ${pos.status}${modelLabel ? `, ${modelLabel}` : ''}`}
                 className={[
                   'bay-tile relative flex flex-col items-center justify-between overflow-hidden rounded-lg border border-b-2 px-1 text-center',
-                  tvMode ? 'pb-1 pt-1.5 min-h-[48px] 2xl:min-h-[56px]' : 'pb-1.5 pt-2 min-h-[64px]',
+                  tvMode ? 'pb-1 pt-1.5 min-h-[40px] 2xl:min-h-[46px]' : 'pb-1.5 pt-2 min-h-[58px]',
                   style.tile,
                   isSelected
                     ? 'bay-selected-sheen ring-2 ring-[#00d2ff] ring-offset-2 ring-offset-[#0f1f38] border-[#00d2ff] -translate-y-1 z-10'
@@ -611,32 +598,56 @@ export default function ParkingBoard({
         </div>
       )}
 
-      {/* Dark Obsidian 50-Bay Floor Stage */}
+      {/* Dark Obsidian 52-Bay Factory Floor Stage (Top: A20 | B16 -> Full Horizontal Main Aisle -> Bottom: OE | C16 + IAM) */}
       <div
         className={[
           'rounded-2xl border border-[#1e3a5f] bg-gradient-to-b from-[#0b1628] via-[#0f1f38] to-[#122642] shadow-lg',
-          tvMode ? 'mt-2 p-2.5 space-y-1.5' : 'mt-5 p-4 sm:p-5 space-y-4',
+          tvMode ? 'mt-2 p-2.5 space-y-2' : 'mt-5 p-4 sm:p-5 space-y-3',
         ].join(' ')}
       >
-        {renderLane(laneA, t.laneA, 'A')}
+        {/* TOP ROW: Lane A (20 bays) on Left | Lane B (16 bays) on Right */}
+        <div className="grid grid-cols-1 lg:grid-cols-[1.18fr_1fr] items-stretch gap-3">
+          <div className="rounded-xl border border-sky-400/20 bg-white/[0.03] p-2.5 sm:p-3">
+            {renderLane(laneA, t.laneA, 'A', 'grid-cols-5 sm:grid-cols-10')}
+          </div>
+          <div className="rounded-xl border border-sky-300/20 bg-white/[0.03] p-2.5 sm:p-3">
+            {renderLane(laneB, t.laneB, 'B', 'grid-cols-4 sm:grid-cols-8')}
+          </div>
+        </div>
 
-        {/* Illuminated Center Trolley Aisle Divider */}
+        {/* STRAIGHT HORIZONTAL MAIN WALKWAY (Runs straight from under Lane A through the gap between Lane B and Lane C) */}
         <div
-          className={['relative flex items-center justify-center', tvMode ? 'py-0.5' : 'py-1.5'].join(' ')}
+          className={[
+            'relative flex items-center justify-center rounded-lg border border-sky-400/25 bg-[#091324]/90',
+            tvMode ? 'py-1.5' : 'py-2.5',
+          ].join(' ')}
           aria-hidden="true"
         >
-          <div className="absolute inset-x-0 border-t-2 border-dashed border-sky-400/25" />
+          <div className="absolute inset-x-4 border-t-2 border-dashed border-sky-400/40" />
           <span
             className={[
-              'relative rounded-md border border-sky-400/30 bg-[#0d1c33] font-bold tracking-wider text-sky-200',
-              tvMode ? 'px-3 py-0 text-[10px]' : 'px-3.5 py-0.5 text-[11px]',
+              'relative rounded-md border border-sky-400/40 bg-[#0d1c33] font-bold tracking-widest text-sky-200 shadow-xs',
+              tvMode ? 'px-4 py-0.5 text-[10px]' : 'px-5 py-0.5 text-[11px]',
             ].join(' ')}
           >
             {t.aisleLabel}
           </span>
         </div>
 
-        {renderLane(laneB, t.laneB, 'B')}
+        {/* BOTTOM ROW: Open OE Staging on Left | Lane C (16 bays) on Right */}
+        <div className="grid grid-cols-1 lg:grid-cols-[1.18fr_1fr] items-stretch gap-3">
+          {/* Left Bottom: Open Floor Staging leading to COMEC OE Queue below */}
+          <div className="hidden lg:flex flex-col items-center justify-center rounded-xl border border-dashed border-sky-400/20 bg-white/[0.015] p-2.5 sm:p-3 text-center">
+            <span className="text-[11px] font-bold tracking-widest uppercase text-sky-300/60">
+              COMEC OE ZONE
+            </span>
+          </div>
+
+          {/* Right Bottom: Lane C (16 bays) */}
+          <div className="rounded-xl border border-teal-400/20 bg-white/[0.03] p-2.5 sm:p-3">
+            {renderLane(laneC, t.laneC || 'แถว C', 'C', 'grid-cols-4 sm:grid-cols-8')}
+          </div>
+        </div>
       </div>
     </section>
   );

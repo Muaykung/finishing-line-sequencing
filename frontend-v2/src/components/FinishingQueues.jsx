@@ -56,31 +56,38 @@ export default function FinishingQueues({
     const countTone = 'bg-white/20 text-white border-white/30';
 
     return (
-      <div className="flex-1 min-h-0 flex flex-col rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-sm transition-shadow hover:shadow-md">
-        <div
-          className={[
-            'flex items-center justify-between shrink-0',
-            compactTv ? 'px-3.5 py-2' : 'px-4 py-3',
-            headerTone,
-          ].join(' ')}
-        >
-          <div className="flex items-center gap-2">
-            <span className="inline-flex rounded-md bg-white/20 px-2 py-0.5 text-xs font-bold text-white tracking-wide">
-              {code}
-            </span>
-            <h3 className={[compactTv ? 'text-sm' : 'text-base', 'font-bold text-white'].join(' ')}>
-              {title}
-            </h3>
-          </div>
-          <span
+      <div className="flex-1 min-h-0 flex flex-col">
+        {/* Industrial Trapezoid Machine Header — full-width base flush with the queue body */}
+        <div className="w-full shrink-0">
+          <div
             className={[
-              'rounded-md border px-2.5 py-0.5 text-xs font-bold tabular-nums',
-              countTone,
+              'relative flex items-center justify-between gap-3 w-full shadow-sm border-t',
+              isOe ? 'border-sky-300/70' : 'border-teal-300/70',
+              compactTv ? 'px-8 py-2' : 'px-10 py-2.5',
+              headerTone,
             ].join(' ')}
+            style={{ clipPath: 'polygon(4% 0%, 96% 0%, 100% 100%, 0% 100%)' }}
           >
-            {items.length}
-          </span>
+            <div className="flex items-center gap-2">
+              <span className="inline-flex rounded-md bg-white/20 px-2 py-0.5 text-xs font-extrabold text-white tracking-wide">
+                {code}
+              </span>
+              <h3 className={[compactTv ? 'text-sm' : 'text-base', 'font-extrabold tracking-wider text-white'].join(' ')}>
+                {title}
+              </h3>
+            </div>
+            <span
+              className={[
+                'rounded-md border px-2.5 py-0.5 text-xs font-bold tabular-nums',
+                countTone,
+              ].join(' ')}
+            >
+              {items.length}
+            </span>
+          </div>
         </div>
+
+        <div className="flex-1 min-h-0 flex flex-col rounded-b-2xl rounded-t-none border border-t-0 border-slate-200/90 bg-white overflow-hidden shadow-sm transition-shadow hover:shadow-md">
 
         <div
           className={[
@@ -235,6 +242,7 @@ export default function FinishingQueues({
               )}
             </div>
           )}
+        </div>
         </div>
       </div>
     );
