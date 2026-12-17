@@ -1,4 +1,4 @@
-param(
+﻿param(
     [switch]$TvMode,
     [switch]$NoBrowser
 )
@@ -67,6 +67,30 @@ if (Test-HttpReady 'http://127.0.0.1:4190/' 2) {
         '/c', 'npm.cmd', 'run', 'dev'
     ) -WorkingDirectory $uiDir -WindowStyle Minimized
     $null = Wait-ForUrl 'Web UI' 'http://127.0.0.1:4190/' 25
+}
+
+# 4. Read-Only TV Gateway (:4185) — optional, starts when output\tv-host.json is configured
+$tvCfgFile = Join-Path $root 'output\tv-host.json'
+if (Test-Path -LiteralPath $tvCfgFile) {
+    try {
+        $tvCfg = Get-Content -LiteralPath $tvCfgFile -Raw -Encoding UTF8 | ConvertFrom-Json
+        $tvBind = if ($tvCfg.bind) { [string]$tvCfg.bind } else { '127.0.0.1' }
+        $tvPort = if ($tvCfg.port) { [int]$tvCfg.port } else { 4185 }
+        $tvHealth = "http://${tvBind}:${tvPort}/tv/health"
+        if (Test-HttpReady $tvHealth 2) {
+            Write-Host "[4/4] TV Gateway (${tvBind}:${tvPort}) is already running." -ForegroundColor Green
+        } else {
+            Write-Host "[4/4] Starting Read-Only TV Gateway (${tvBind}:${tvPort})..." -ForegroundColor White
+            $pyExe = Join-Path $root '.venv\Scripts\python.exe'
+            if (-not (Test-Path $pyExe)) { $pyExe = 'python' }
+            Start-Process -FilePath $pyExe -ArgumentList @(
+                (Join-Path $root 'tv_server.py'), '--dist', 'frontend-v2/dist'
+            ) -WorkingDirectory $root -WindowStyle Minimized
+            $null = Wait-ForUrl 'TV Gateway' $tvHealth 20
+        }
+    } catch {
+        Write-Host "[4/4] Skipped TV Gateway (check output\tv-host.json)" -ForegroundColor Yellow
+    }
 }
 
 $targetUrl = if ($TvMode) { 'http://127.0.0.1:4190/?lang=th&tv=1' } else { 'http://127.0.0.1:4190/?lang=th' }
