@@ -339,6 +339,33 @@
       </div>
     </div>
 
+    <!-- Dedicated Panel: 3-Row Batch Horizontal QR (File 02) -->
+    <div id="panelBatch3" class="panel no-print"
+      style="display:none;margin-bottom:16px;border:2px solid #d97706;background:#fffbeb;">
+      <div
+        style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <h2 style="margin:0;color:#b45309;">ทดสอบยิงทีเดียว 3 แถวแนวนอน (QR 2D Batch · ไฟล์ 02)</h2>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" id="btnNextBatchWo" class="btn"
+            style="padding:5px 10px;font-size:11px;background:#d97706;">+3 เลข WO ถัดไป</button>
+          <button type="button" id="btnResetBatch3" class="btn"
+            style="padding:5px 10px;font-size:11px;background:#dc2626;">รีเซ็ต 3 แถว</button>
+        </div>
+      </div>
+      <p class="hint">
+        กรอกหรือแก้ไขข้อมูลทั้ง 3 แถวด้านล่าง (QR จะอัปเดตอัตโนมัติ) จากนั้นคลิกช่องว่าง <b>คอลัมน์ C</b> ในไฟล์
+        <code>02</code> (คีย์บอร์ด <b>ENG</b>) แล้วยิง QR ครั้งเดียว
+      </p>
+      <div id="batch3Inputs" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;"></div>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:18px;">
+        <div id="previewBatch3"
+          style="background:#fff;padding:12px;border-radius:12px;border:2px solid #d97706;flex:none;"></div>
+        <div id="batch3Details"
+          style="flex:1;min-width:260px;font-family:Consolas,monospace;font-size:12.5px;line-height:1.8;background:#fff;padding:12px 14px;border-radius:10px;border:1px solid #fde68a;color:#0f172a;">
+        </div>
+      </div>
+    </div>
+
     <!-- Dedicated Full-Width Panels: File 03 & File 04 stacked vertically -->
     <div class="no-print" style="display:flex;flex-direction:column;gap:24px;margin-bottom:24px;">
       <div class="panel" style="border:2px solid #0f766e;background:#f0fdfa;">
@@ -348,8 +375,10 @@
           <button type="button" id="btnCopy02To03" class="btn"
             style="padding:5px 10px;font-size:11px;background:#0f766e;">ดึง WO จากไฟล์ 02</button>
         </div>
-        <p class="hint">เปิดชีต <b>COMEC OE</b> หรือ <b>COMEC IAM</b> → คลิกช่องว่าง <b>คอลัมน์ E</b> แล้วยิงแท่งด้านล่าง</p>
-        <label style="display:block;max-width:320px;font-size:11px;font-weight:700;color:#334155;margin-bottom:10px;">E: Work Order (เลข
+        <p class="hint">เปิดชีต <b>COMEC OE</b> หรือ <b>COMEC IAM</b> → คลิกช่องว่าง <b>คอลัมน์ E</b>
+          แล้วยิงแท่งด้านล่าง</p>
+        <label style="display:block;max-width:320px;font-size:11px;font-weight:700;color:#334155;margin-bottom:10px;">E:
+          Work Order (เลข
           9 หลัก)
           <input id="g03Wo" type="text" value="601999115" autocomplete="off"
             style="font-size:15px;padding:8px;margin-top:3px;" />
@@ -439,27 +468,33 @@
         return Array.from(res.slice(data.length));
       }
 
-      // Version specs for ECC Level M (single block for V1..V2, 2 blocks for V3..V4)
-      // [version, size, totalDataBytes, ecBytesPerBlock, numBlocks, alignPositions]
+      // Version specs for ECC Level M (ISO/IEC 18004, Versions 1..10, up to 216 bytes)
+      // [ver, size, dataCap, ecLen, g1Blocks, g1Len, g2Blocks, g2Len, alignPositions]
       const VERSIONS = [
-        [1, 21, 16, 10, 1, []],
-        [2, 25, 28, 16, 1, [6, 18]],
-        [3, 29, 44, 26, 1, [6, 22]],
-        [4, 33, 64, 18, 2, [6, 26]],
+        [1, 21, 16, 10, 1, 16, 0, 0, []],
+        [2, 25, 28, 16, 1, 28, 0, 0, [6, 18]],
+        [3, 29, 44, 26, 1, 44, 0, 0, [6, 22]],
+        [4, 33, 64, 18, 2, 32, 0, 0, [6, 26]],
+        [5, 37, 86, 24, 2, 43, 0, 0, [6, 30]],
+        [6, 41, 108, 16, 4, 27, 0, 0, [6, 34]],
+        [7, 45, 124, 18, 4, 31, 0, 0, [6, 22, 38]],
+        [8, 49, 154, 22, 2, 38, 2, 39, [6, 24, 42]],
+        [9, 53, 182, 22, 3, 36, 2, 37, [6, 26, 46]],
+        [10, 57, 216, 26, 4, 43, 1, 44, [6, 28, 50]],
       ];
 
       function encode(text) {
         const bytes = Array.from(new TextEncoder().encode(text));
-        const spec = VERSIONS.find((v) => bytes.length + 2 <= v[2]) || VERSIONS[VERSIONS.length - 1];
-        const [ver, size, dataCap, ecLen, blocks, align] = spec;
+        const spec = VERSIONS.find((v) => bytes.length + (v[0] >= 10 ? 3 : 2) <= v[2]) || VERSIONS[VERSIONS.length - 1];
+        const [ver, size, dataCap, ecLen, g1Blocks, g1Len, g2Blocks, g2Len, align] = spec;
 
-        // Bit stream: 0100 (Byte mode) + 8-bit length + bytes + terminator
+        // Bit stream: 0100 (Byte mode) + 8/16-bit length + bytes + terminator
         const bits = [];
         const pushBits = (val, len) => {
           for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
         };
         pushBits(0b0100, 4);
-        pushBits(bytes.length, 8);
+        pushBits(bytes.length, ver >= 10 ? 16 : 8);
         for (const b of bytes) pushBits(b, 8);
         pushBits(0, Math.min(4, dataCap * 8 - bits.length));
         while (bits.length % 8 !== 0) bits.push(0);
@@ -475,18 +510,30 @@
           dataBytes.push(padIdx++ % 2 === 0 ? 0xec : 0x11);
         }
 
-        // Split into blocks & interleave
-        const blockLen = dataCap / blocks;
+        // Split into group 1 & group 2 blocks & interleave (ISO/IEC 18004)
         const dBlocks = [];
         const eBlocks = [];
-        for (let b = 0; b < blocks; b++) {
-          const slice = dataBytes.slice(b * blockLen, (b + 1) * blockLen);
+        let offset = 0;
+        for (let b = 0; b < g1Blocks; b++) {
+          const slice = dataBytes.slice(offset, offset + g1Len);
+          offset += g1Len;
+          dBlocks.push(slice);
+          eBlocks.push(rsEncode(slice, ecLen));
+        }
+        for (let b = 0; b < g2Blocks; b++) {
+          const slice = dataBytes.slice(offset, offset + g2Len);
+          offset += g2Len;
           dBlocks.push(slice);
           eBlocks.push(rsEncode(slice, ecLen));
         }
         const codewords = [];
-        for (let i = 0; i < blockLen; i++) for (let b = 0; b < blocks; b++) codewords.push(dBlocks[b][i]);
-        for (let i = 0; i < ecLen; i++) for (let b = 0; b < blocks; b++) codewords.push(eBlocks[b][i]);
+        const maxDataLen = Math.max(g1Len, g2Len);
+        for (let i = 0; i < maxDataLen; i++) {
+          for (const blk of dBlocks) if (i < blk.length) codewords.push(blk[i]);
+        }
+        for (let i = 0; i < ecLen; i++) {
+          for (const blk of eBlocks) codewords.push(blk[i]);
+        }
 
         // Matrix setup: null = unassigned, 0/1 = light/dark
         const m = Array.from({ length: size }, () => new Array(size).fill(null));
@@ -519,13 +566,15 @@
           setFunc(i, 6, i % 2 === 0);
         }
 
-        // Alignment pattern (for V2..V4, single center at [align[1], align[1]])
-        if (align.length >= 2) {
-          const ar = align[1], ac = align[1];
-          for (let r = -2; r <= 2; r++) {
-            for (let c = -2; c <= 2; c++) {
-              const dark = Math.abs(r) === 2 || Math.abs(c) === 2 || (r === 0 && c === 0);
-              setFunc(ar + r, ac + c, dark);
+        // Alignment patterns (all non-finder intersections for V2..V10)
+        for (const ar of align) {
+          for (const ac of align) {
+            if ((ar <= 8 && ac <= 8) || (ar <= 8 && ac >= size - 8) || (ar >= size - 8 && ac <= 8)) continue;
+            for (let r = -2; r <= 2; r++) {
+              for (let c = -2; c <= 2; c++) {
+                const dark = Math.abs(r) === 2 || Math.abs(c) === 2 || (r === 0 && c === 0);
+                setFunc(ar + r, ac + c, dark);
+              }
             }
           }
         }
@@ -541,6 +590,22 @@
         for (let i = size - 8; i < size; i++) {
           if (!isFunc[8][i]) setFunc(8, i, false);
           if (!isFunc[i][8]) setFunc(i, 8, false);
+        }
+
+        // 18-bit Version info (required for Version >= 7)
+        if (ver >= 7) {
+          let rem = ver << 12;
+          for (let i = 17; i >= 12; i--) {
+            if ((rem >> i) & 1) rem ^= (0x1f25 << (i - 12));
+          }
+          const verBits = (ver << 12) | rem;
+          for (let i = 0; i < 18; i++) {
+            const bit = ((verBits >> i) & 1) === 1;
+            const r = Math.floor(i / 3);
+            const c = size - 11 + (i % 3);
+            setFunc(r, c, bit);
+            setFunc(c, r, bit);
+          }
         }
 
         // Place data bits in zig-zag + apply Mask 0 ((r + c) % 2 === 0)
@@ -943,6 +1008,8 @@
       hint02.innerHTML = isBc
         ? 'โหมด <b>Barcode (1D)</b>: แบ่งยิง 2 แท่งสั้นห่างกัน (แท่งที่ 1: <b>C→E</b>, แท่งที่ 2: <b>F→I</b>)'
         : 'โหมด <b>QR Code (2D)</b>: คลิกช่องว่าง <b>คอลัมน์ C</b> ในไฟล์ 02 แล้วยิง QR ด้านล่างครั้งเดียวครบ 7 ช่อง';
+      const panelBatch3 = document.getElementById('panelBatch3');
+      if (panelBatch3) panelBatch3.style.display = isBc ? 'none' : 'block';
       render02();
       render03();
       render04();
@@ -1002,6 +1069,73 @@
       p04Qty.value = (cQty.value || '').trim();
       render04();
     });
+
+    const DEFAULT_BATCH3 = [
+      { mat: '220030731', qty: '60', wo: '601999301', model: 'PERODUA', press: '601', shift: 'A/D', cust: 'fmpd' },
+      { mat: '220027043', qty: '100', wo: '601999302', model: 'MRDB1688', press: '602', shift: 'A/D', cust: 'philipin' },
+      { mat: '220027040', qty: '50', wo: '601999303', model: 'MRDB1913', press: '604', shift: 'A/D', cust: 'fmpd' },
+    ];
+    const batch3InputsEl = document.getElementById('batch3Inputs');
+    const previewBatch3 = document.getElementById('previewBatch3');
+    const batch3Details = document.getElementById('batch3Details');
+
+    function buildBatch3Inputs(rows) {
+      batch3InputsEl.innerHTML = rows.map((r, i) => `
+        <div style="background:#fff;border:1px solid #fcd34d;border-radius:10px;padding:8px 10px;">
+          <div style="font-size:11px;font-weight:800;color:#b45309;margin-bottom:6px;">แถวที่ ${i + 1}</div>
+          <div style="display:grid;grid-template-columns:repeat(7,minmax(72px,1fr));gap:6px;">
+            <label style="font-size:10px;font-weight:700;color:#475569;">C: Material<input data-b3="${i}:mat" type="text" value="${r.mat}" autocomplete="off" style="font-size:12px;padding:4px 6px;margin-top:2px;" /></label>
+            <label style="font-size:10px;font-weight:700;color:#475569;">D: Qty<input data-b3="${i}:qty" type="text" value="${r.qty}" autocomplete="off" style="font-size:12px;padding:4px 6px;margin-top:2px;" /></label>
+            <label style="font-size:10px;font-weight:700;color:#475569;">E: Work Order<input data-b3="${i}:wo" type="text" value="${r.wo}" autocomplete="off" style="font-size:12px;padding:4px 6px;margin-top:2px;" /></label>
+            <label style="font-size:10px;font-weight:700;color:#475569;">F: รุ่น<input data-b3="${i}:model" type="text" value="${r.model}" autocomplete="off" style="font-size:12px;padding:4px 6px;margin-top:2px;" /></label>
+            <label style="font-size:10px;font-weight:700;color:#475569;">G: Press<input data-b3="${i}:press" type="text" value="${r.press}" autocomplete="off" style="font-size:12px;padding:4px 6px;margin-top:2px;" /></label>
+            <label style="font-size:10px;font-weight:700;color:#475569;">H: กะ<input data-b3="${i}:shift" type="text" value="${r.shift}" autocomplete="off" style="font-size:12px;padding:4px 6px;margin-top:2px;" /></label>
+            <label style="font-size:10px;font-weight:700;color:#475569;">I: ลูกค้า<input data-b3="${i}:cust" type="text" value="${r.cust}" autocomplete="off" style="font-size:12px;padding:4px 6px;margin-top:2px;" /></label>
+          </div>
+        </div>
+      `).join('');
+      batch3InputsEl.querySelectorAll('input[data-b3]').forEach((inp) => {
+        inp.addEventListener('input', renderBatch3);
+      });
+    }
+
+    function readBatch3Rows() {
+      const out = [{}, {}, {}];
+      batch3InputsEl.querySelectorAll('input[data-b3]').forEach((inp) => {
+        const [idx, key] = inp.getAttribute('data-b3').split(':');
+        out[Number(idx)][key] = (inp.value || '').trim();
+      });
+      return out;
+    }
+
+    function renderBatch3() {
+      const rows = readBatch3Rows().filter((r) => r.mat || r.qty || r.wo || r.model);
+      if (rows.length === 0) {
+        previewBatch3.innerHTML = '<span style="color:#64748b;font-size:12px;">กรอกข้อมูลอย่างน้อย 1 แถว</span>';
+        batch3Details.innerHTML = '';
+        return;
+      }
+      const payload = rows.map((r) => `${r.mat}\t${r.qty}\t${r.wo}\t${r.model}\t${r.press}\t${r.shift}\t${r.cust}`).join('\r');
+      previewBatch3.innerHTML = QR.toSvg(payload, 240);
+      const warnLen = payload.length > 210 ? ' <span style="color:#dc2626;font-weight:800;">(เกิน 210 ตัวอักษร แนะนำย่อข้อความ)</span>' : '';
+      batch3Details.innerHTML = rows.map((r, idx) =>
+        `<div><b>แถวที่ ${idx + 1}:</b> C=${r.mat} ⇥ D=${r.qty} ⇥ E=<b>${r.wo}</b> ⇥ F=${r.model} ⇥ G=${r.press} ⇥ H=${r.shift} ⇥ I=${r.cust}</div>`
+      ).join('') + `<div style="margin-top:6px;color:#b45309;font-size:11.5px;">ความยาวรวม ${payload.length} ตัวอักษร (คั่นคอลัมน์ด้วย Tab, คั่นแถวด้วย Enter)${warnLen}</div>`;
+    }
+
+    document.getElementById('btnNextBatchWo').addEventListener('click', () => {
+      batch3InputsEl.querySelectorAll('input[data-b3$=":wo"]').forEach((inp) => {
+        const n = Number.parseInt((inp.value || '').trim(), 10);
+        if (Number.isFinite(n)) inp.value = String(n + 3);
+      });
+      renderBatch3();
+    });
+    document.getElementById('btnResetBatch3').addEventListener('click', () => {
+      buildBatch3Inputs(DEFAULT_BATCH3);
+      renderBatch3();
+    });
+    buildBatch3Inputs(DEFAULT_BATCH3);
+    renderBatch3();
 
     setMode('barcode');
 

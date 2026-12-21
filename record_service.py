@@ -259,39 +259,55 @@ def run():
     backup_probe=CachedBackupProbe()
     server.status_provider = lambda:status_snapshot(ping_database,backup_probe=backup_probe)
     stopping=threading.Event()
+    finishing_wake=threading.Event()
+    excel_wake=threading.Event()
     def observe_finishing_priorities():
         while not stopping.is_set():
             server.finishing.refresh()
-            stopping.wait(1.5)
+            finishing_wake.wait(1.0)
+            finishing_wake.clear()
     finishing_worker=threading.Thread(target=observe_finishing_priorities,daemon=True)
     finishing_worker.start()
     def observe_saved_scans():
         while not stopping.is_set():
-            try:server.incoming.poll(server.excel)
+            try:
+                if server.incoming.poll(server.excel):
+                    excel_wake.set()
             except (pyodbc.Error,OSError,ValueError,RuntimeError,TypeError):pass
-            stopping.wait(1)
+            stopping.wait(0.4)
     scan_worker=threading.Thread(target=observe_saved_scans,daemon=True)
     scan_worker.start()
     def observe_paint_scans():
         while not stopping.is_set():
-            try:server.releases.queue.poll(server.excel)
+            try:
+                if server.releases.queue.poll(server.excel):
+                    excel_wake.set()
             except (pyodbc.Error,OSError,ValueError,RuntimeError,TypeError):pass
-            stopping.wait(1)
+            stopping.wait(0.8)
     paint_worker=threading.Thread(target=observe_paint_scans,daemon=True)
     paint_worker.start()
     def write_position_instructions():
         while not stopping.is_set():
+            did_work=False
             try:
                 # Reconcile scan-derived availability before offering it again.
                 for _ in range(50):
                     if server.automatic_release.tick() is None:break
+                    did_work=True
                 if server.automatic_release.last_check_ready:
                     for _ in range(50):
                         if server.automatic_allocation.tick() is None:break
+                        did_work=True
             except (pyodbc.Error,OSError,ValueError,RuntimeError,TypeError):pass
-            try:server.excel_writeback.tick()
+            try:
+                if server.excel_writeback.tick():
+                    did_work=True
             except (pyodbc.Error,OSError,ValueError,RuntimeError,TypeError):pass
-            stopping.wait(1)
+            if did_work:
+                with server.finishing.lock:server.finishing.fetched=-1000
+                finishing_wake.set()
+            excel_wake.wait(0.6)
+            excel_wake.clear()
     excel_worker=threading.Thread(target=write_position_instructions,daemon=True)
     excel_worker.start()
     try:

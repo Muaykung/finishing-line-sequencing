@@ -224,7 +224,7 @@ class FinishingPriority:
     def refresh(self):
         config=self._config()
         with self.lock:
-            if config==self.cached_config and self.clock()-self.fetched<3:return
+            if config==self.cached_config and self.clock()-self.fetched<1.0:return
         context=None
         try:
             positions=self.parking()['positions'] if self.parking is not None else None

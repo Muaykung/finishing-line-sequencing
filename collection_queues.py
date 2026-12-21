@@ -210,11 +210,14 @@ def build_collection(positions,jobs,routes,default_line=None,common_policy='bala
                         item['line']=prev_line
             oe_count=sum(1 for item in items if item.get('line')=='OE')
             iam_count=sum(1 for item in items if item.get('line')=='IAM')
-            # Pass 2: assign brand-new Common/UNKNOWN carts to whichever line currently has fewer carts, then lock them
+            # Pass 2: assign brand-new Common/UNKNOWN carts to match their physical zone (A->OE, B/C->IAM)
             for item in items:
                 if item.get('line') in ('OE','IAM'):continue
                 if item.get('routeGroup') in ('COMMON','UNKNOWN'):
-                    chosen='OE' if oe_count<=iam_count else 'IAM'
+                    lane_ch=(item.get('positionId') or '')[:1]
+                    if lane_ch=='A':chosen='OE'
+                    elif lane_ch in ('B','C'):chosen='IAM'
+                    else:chosen='OE' if oe_count<=iam_count else 'IAM'
                     item['line']=chosen
                     sticky[item['assignmentId']]=chosen
                     changed=True

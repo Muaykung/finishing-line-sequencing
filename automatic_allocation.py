@@ -18,11 +18,41 @@ def model_key(description):
     return ':'.join(matches[0]) if len(matches)==1 else None
 
 
-def choose_position(available,anchors,load):
-    """Same product, then model, then first free; use the website's lane-distance rule."""
+def _preferred_zone_line(load, anchors):
+    """Determine preferred finishing line ('OE' -> Lane A, 'IAM' -> Lane B then C) from Master routing."""
+    try:
+        cfg_path = Path(__file__).resolve().parent / 'output' / 'finishing-source.json'
+        if cfg_path.is_file():
+            cfg = json.loads(cfg_path.read_text(encoding='utf-8-sig'))
+            rw = cfg.get('routingWorkbook')
+            if rw and Path(rw).is_file():
+                from collection_queues import read_routing
+                routes = read_routing(rw)
+                mat = (load.get('materialCode') or '').strip()
+                info = routes.get('materials', {}).get(mat, {})
+                if info.get('line') in ('OE', 'IAM'):
+                    return info['line']
+                policy = cfg.get('commonPolicy', 'balance')
+                if policy in ('OE', 'IAM'):
+                    return policy
+    except Exception:
+        pass
+    # Balance Common / Unknown between OE (Lane A) and IAM (Lane B/C)
+    oe_cnt = sum(1 for a in anchors if (a[1] or '').strip() == 'A')
+    iam_cnt = sum(1 for a in anchors if (a[1] or '').strip() in ('B', 'C'))
+    return 'OE' if oe_cnt <= iam_cnt else 'IAM'
+
+
+def choose_position(available,anchors,load,target_line=None):
+    """Zone-aware (OE->A, IAM->B1..B16 then C1..C16), then same product, then model, then first free."""
+    if not available:return None
+    if target_line is None:
+        target_line=_preferred_zone_line(load,anchors)
+    zone_avail=[p for p in available if ((p[1] or '').strip()=='A')==(target_line=='OE')]
+    pool=zone_avail if zone_avail else available
     target=model_key(load.get('description'));material=(load.get('materialCode') or '').strip()
     ranked=[]
-    for index,p in enumerate(available):
+    for index,p in enumerate(pool):
         scores=[]
         for a in anchors:
             priority=0 if material and (a[4] or '').strip()==material else 1 if target and model_key(a[5])==target else 2

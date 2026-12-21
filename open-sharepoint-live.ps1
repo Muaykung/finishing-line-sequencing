@@ -81,6 +81,9 @@ function Get-OpenWorkbooksMap {
                     $auto = $false
                     try { $auto = [bool]$wb.AutoSaveOn } catch {}
                     $fn = [string]$wb.FullName
+                    if ((-not $auto) -and $fn.ToLowerInvariant().StartsWith('https://') -and (-not [bool]$wb.ReadOnly)) {
+                        try { $wb.AutoSaveOn = $true; $auto = [bool]$wb.AutoSaveOn } catch {}
+                    }
                     if ($auto -or $fn.ToLowerInvariant().StartsWith('https://')) {
                         $map[$nm.ToLowerInvariant()] = @{ wb = $wb; name = $nm; fullName = $fn; autoSaveOn = $auto; readOnly = [bool]$wb.ReadOnly }
                     }
@@ -344,7 +347,12 @@ function Write-ColumnM($map, $job) {
     return @{ ok = $true; status = 'saved'; cell = "M${targetRow}"; position = $targetPos; coauthor = $entry.autoSaveOn }
 }
 
+$script:snapTickCount = 0
+$script:lastSheetTails = @{}
+
 function Write-SnapshotCache($map) {
+    $script:snapTickCount++
+    $readGrind = ($script:snapTickCount -le 2) -or (($script:snapTickCount % 4) -eq 0)
     $snap = @{
         updatedAt = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() / 1000.0
         updatedIso = (Get-Date).ToUniversalTime().ToString('o')
@@ -361,12 +369,18 @@ function Write-SnapshotCache($map) {
             autoSaveOn = $entry.autoSaveOn
             readOnly = $entry.readOnly
         }
+        $isGrind = ($key -eq '03.scan_wo_grind_2026.xlsx')
         foreach ($sh in $f.sheets) {
             $sKey = "$key|$sh"
+            if ($isGrind -and (-not $readGrind) -and $script:lastSheetTails.ContainsKey($sKey)) {
+                $snap.sheets[$sKey] = $script:lastSheetTails[$sKey]
+                continue
+            }
             $sRow = if ($sheetStartRows.ContainsKey($sKey)) { $sheetStartRows[$sKey] } else { 2 }
             try {
                 $tail = Read-SheetTail $entry.wb $sh $sRow $f.tailSpan
                 $snap.sheets[$sKey] = $tail
+                $script:lastSheetTails[$sKey] = $tail
                 # Only auto-advance Scan Mould when it grows past 160 rows; keep COMEC OE / COMEC IAM anchored!
                 if ($sh -eq 'Scan Mould' -and $sRow -gt 2 -and ($tail.lastRow - $sRow) -gt 160) {
                     $sheetStartRows[$sKey] = $tail.lastRow - 60
@@ -399,20 +413,23 @@ $listener.Start()
 Write-Host "[DAEMON] Ultra-fast SharePoint Co-Authoring Bridge listening on http://127.0.0.1:$Port/" -ForegroundColor Green
 
 $lastSnap = [DateTime]::UtcNow
+$lastMapRefresh = [DateTime]::UtcNow
 $lastHeal = [DateTime]::UtcNow
 $pendingCtx = $listener.BeginGetContext($null, $null)
 
 try {
     while ($true) {
-        if ($pendingCtx.AsyncWaitHandle.WaitOne(250)) {
+        if ($pendingCtx.AsyncWaitHandle.WaitOne(150)) {
             $ctx = $listener.EndGetContext($pendingCtx)
             $pendingCtx = $listener.BeginGetContext($null, $null)
             $respObj = @{ ok = $false; reason = 'not-found' }
             $statusCode = 404
+            $needPostWriteSnap = $false
             try {
                 $path = $ctx.Request.Url.AbsolutePath
                 if ($path -eq '/status') {
                     $active = Get-OpenWorkbooksMap
+                    $lastMapRefresh = [DateTime]::UtcNow
                     $wbs = @{}
                     foreach ($kv in $active.GetEnumerator()) {
                         $wbs[$kv.Key] = @{ name = $kv.Value.name; autoSaveOn = $kv.Value.autoSaveOn; readOnly = $kv.Value.readOnly }
@@ -424,12 +441,13 @@ try {
                     $body = $reader.ReadToEnd()
                     $reader.Dispose()
                     $job = $body | ConvertFrom-Json
-                    $active = Get-OpenWorkbooksMap
+                    if (-not $active -or -not $active.ContainsKey('02.scan_wo_moulding_2026.xlsx')) {
+                        $active = Get-OpenWorkbooksMap
+                        $lastMapRefresh = [DateTime]::UtcNow
+                    }
                     $respObj = Write-ColumnM $active $job
                     $statusCode = 200
-                    # Refresh snapshot immediately after writing Column M
-                    Write-SnapshotCache $active
-                    $lastSnap = [DateTime]::UtcNow
+                    $needPostWriteSnap = $true
                 }
             } catch {
                 $respObj = @{ ok = $false; reason = $_.Exception.Message }
@@ -441,6 +459,13 @@ try {
             $ctx.Response.ContentLength64 = $bytes.Length
             $ctx.Response.OutputStream.Write($bytes, 0, $bytes.Length)
             $ctx.Response.OutputStream.Close()
+            if ($needPostWriteSnap) {
+                $needPostWriteSnap = $false
+                try {
+                    Write-SnapshotCache $active
+                    $lastSnap = [DateTime]::UtcNow
+                } catch {}
+            }
         }
 
         $now = [DateTime]::UtcNow
@@ -450,15 +475,21 @@ try {
             $excelRunning = $null -ne (Get-Process -Name 'EXCEL' -ErrorAction SilentlyContinue)
             if (-not $excelRunning) {
                 $active = Ensure-WorkbooksOpen
+                $lastMapRefresh = $now
             }
         }
-        if (($now - $lastSnap).TotalSeconds -ge 1.0) {
+        if (($now - $lastSnap).TotalSeconds -ge 0.5) {
             try {
-                $active = Get-OpenWorkbooksMap
+                if (-not $active -or $active.Count -lt 3 -or ($now - $lastMapRefresh).TotalSeconds -ge 10) {
+                    $active = Get-OpenWorkbooksMap
+                    $lastMapRefresh = $now
+                }
                 if ($active.Count -gt 0) {
                     Write-SnapshotCache $active
                 }
-            } catch {}
+            } catch {
+                try { $active = Get-OpenWorkbooksMap; $lastMapRefresh = $now } catch {}
+            }
             $lastSnap = $now
         }
     }

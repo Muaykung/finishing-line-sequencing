@@ -32,7 +32,7 @@ _LAST_SNAPSHOT = None
 _LAST_MTIME = 0
 _STICKY_LIVE_ROWS = {}
 _ROW_SETTLE = {}  # (source, sheet, row_num) -> (fingerprint, first_seen_ts)
-_SETTLE_SECONDS = 0.8
+_SETTLE_SECONDS = 0.6
 
 
 def coauthor_mode_enabled():
@@ -282,7 +282,11 @@ def overlay_live_tail(base_payload, source, sheet, file_path, observations=False
         merged = merged[:100]
 
     tail_digest = hashlib.sha256(
-        json.dumps(live_rows, sort_keys=True, ensure_ascii=False).encode('utf-8')
+        json.dumps(
+            [new_sticky[k] for k in sorted(new_sticky.keys())],
+            sort_keys=True,
+            ensure_ascii=False,
+        ).encode('utf-8')
     ).hexdigest()
     combined_sha = hashlib.sha256(f"{base_payload.get('sha256', '')}:{tail_digest}".encode('utf-8')).hexdigest()
     updated_iso = snap.get('updatedIso') or datetime.now(timezone.utc).isoformat()

@@ -122,6 +122,7 @@ class ExcelWriteback:
    for profile,sheet in (('station1','Scan Mould'),('paint','PAINT IAM')):
     try:ScanQueue(self.database,profile,sheet).poll(self.reader)
     except (OSError,ValueError,RuntimeError,TypeError):pass
+  return state=='saved'
  def reconcile_automatic(self,db,target):
   # Last verified save is retained as history, but a later observed discrepancy
   # revokes the actionable instruction. Never release or reassign its space.

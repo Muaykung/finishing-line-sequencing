@@ -48,6 +48,9 @@ def lock(db,source=None):
  resource='TrolleySavedScans:'+source if source else 'TrolleySavedScans'
  result=db.execute("DECLARE @r int; EXEC @r=sys.sp_getapplock @Resource=?,@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=10000; SELECT @r;",resource).fetchone()[0]
  if result<0:raise RuntimeError('Saved scan observer is busy')
+_NORM_ROW_CACHE = {}
+_PREV_ROWS_CACHE = {}  # (database, source) -> (revision, dict_of_rows)
+
 def _canon_val(v):
  if isinstance(v,str) and (re.fullmatch(r'-?\d+(?:\.\d+)?[eE][+-]?\d+',v) or re.fullmatch(r'-?\d+\.\d{10,}',v)):
   try:return f'{float(v):.12g}'
@@ -64,6 +67,14 @@ def normalize(records):
   if not isinstance(order,str) or len(order)>1000:raise ValueError('Invalid source order')
   material=raw.get('materialCode');description=raw.get('description');quantity=raw.get('quantity','')
   if not isinstance(quantity,str) or any(v is not None and not isinstance(v,str) for v in [material,description]):raise ValueError('Invalid source values')
+  if number<18080 and 'sourceCells' in raw:
+   ck=(number,order,material,description,quantity)
+   hit=_NORM_ROW_CACHE.get(ck)
+   if hit is not None:
+    base_val,sha=hit
+    val={**base_val,'sourceCells':raw['sourceCells']}
+    result[number]=(val,sha)
+    continue
   complete=False
   try:
    amount=Decimal(quantity)
@@ -72,6 +83,9 @@ def normalize(records):
    complete=bool(valid and re.fullmatch(r'60[0-9]{7}',order) and isinstance(material,str) and re.fullmatch(r'220[0-9]{6}',material) and (description is None or len(description.encode('utf-16-le'))//2<=200))
   except InvalidOperation:pass
   value={'row':number,'workOrder':order,'materialCode':material,'description':description,'quantity':quantity,'unit':'sets','complete':complete}
+  sha=fingerprint(value)
+  if number<18080 and len(_NORM_ROW_CACHE)<40000:
+   _NORM_ROW_CACHE[(number,order,material,description,raw.get('quantity',''))]=(dict(value),sha)
   if 'sourceCells' in raw:
    cells=raw['sourceCells']
    if not isinstance(cells,dict) or set(cells)!=set('ABCDEFGHIJKL'):raise ValueError('Invalid source row identity')
@@ -79,7 +93,7 @@ def normalize(records):
     if not isinstance(cell,dict) or set(cell)-{'shared'}!={'type','value','formula'} or cell['type'] not in ('blank','number','text') or not isinstance(cell['value'],str) or len(cell['value'])>32767 or (cell['formula'] is not None and (not isinstance(cell['formula'],str) or len(cell['formula'])>8192)):raise ValueError('Invalid source cell identity')
     if 'shared' in cell and (not isinstance(cell['shared'],dict) or set(cell['shared'])!={'base','formula'} or not isinstance(cell['shared']['base'],str) or re.fullmatch(r'[A-Z]{1,3}[1-9][0-9]{0,6}',cell['shared']['base']) is None or not isinstance(cell['shared']['formula'],str) or not 1<=len(cell['shared']['formula'])<=8192):raise ValueError('Invalid shared formula identity')
    value['sourceCells']=cells
-  result[number]=(value,fingerprint(value))
+  result[number]=(value,sha)
  return result
 
 def stored_order(value):
@@ -104,26 +118,33 @@ class ScanQueue:
   self.database=database;self.profile=profile;self.sheet=sheet;self.source=profile+':'+sheet
  def apply(self,data,identity,expected_start=UNFENCED):
   if data.get('sourceId')!=self.profile or data.get('sheet')!=self.sheet or not re.fullmatch('[0-9a-f]{64}',identity) or not re.fullmatch('[0-9a-f]{64}',data.get('sha256','')):raise ValueError('Invalid source identity')
-  rows=normalize(data['records']);datetime.fromisoformat(data['fileModifiedAt'])
+  datetime.fromisoformat(data['fileModifiedAt'])
   snapshot_started=data.get('snapshotStartedAt')
   if snapshot_started is not None and datetime.fromisoformat(snapshot_started).utcoffset() is None:raise ValueError('Snapshot time requires an explicit time zone')
   with connect(self.database) as db:
    lock(db,self.source)
    state=db.execute('SELECT FileIdentity,CONVERT(nvarchar(40),BaselineAt,127),Revision,HighRow,ReviewRequired,LatestSha,EventBoundary,CONVERT(varchar(36),ActiveStartId),CONVERT(nvarchar(40),SnapshotStartedAt,127) FROM dbo.ScanSources WITH (UPDLOCK,HOLDLOCK) WHERE SourceKey=?',self.source).fetchone()
-   if expected_start is not UNFENCED and expected_start!=(state[7] if state else None):return
+   if expected_start is not UNFENCED and expected_start!=(state[7] if state else None):return False
+   if state and state[1] is not None and state[0]==identity and state[5]==data['sha256']:
+    db.execute('UPDATE dbo.ScanSources SET LastReadAt=SYSUTCDATETIME(),LastAttemptAt=SYSUTCDATETIME(),SourceSavedAt=?,LastError=NULL,SnapshotStartedAt=? WHERE SourceKey=?',data['fileModifiedAt'],snapshot_started,self.source);return False
+   rows=normalize(data['records'])
    if not state or state[1] is None:
     if not state:db.execute('INSERT INTO dbo.ScanSources (SourceKey) VALUES (?)',self.source)
     db.execute('UPDATE dbo.ScanSources SET FileIdentity=?,BaselineAt=SYSUTCDATETIME(),LastReadAt=SYSUTCDATETIME(),LastAttemptAt=SYSUTCDATETIME(),SourceSavedAt=?,LatestSha=?,Revision=1,HighRow=?,LastError=NULL,SnapshotStartedAt=? WHERE SourceKey=?',identity,data['fileModifiedAt'],data['sha256'],max(rows,default=0),snapshot_started,self.source)
     if rows:
      cursor=db.cursor();cursor.fast_executemany=True
      cursor.executemany("INSERT INTO dbo.ScanSourceRows (SourceKey,RowNumber,Fingerprint,Origin,IsComplete,WorkOrder) VALUES (?,?,?,'baseline',?,?)",[(self.source,n,sha,value['complete'],stored_order(value)) for n,(value,sha) in rows.items()])
-    return
+    _PREV_ROWS_CACHE.pop((self.database,self.source),None)
+    return True
    if state[0]!=identity:
     db.execute("UPDATE dbo.ScanSources SET ReviewRequired=1,LastError='Configured saved source file changed. The historical baseline was retained; source review is required.',LastAttemptAt=SYSUTCDATETIME() WHERE SourceKey=?",self.source)
-    return
-   if state[5]==data['sha256']:
-    db.execute('UPDATE dbo.ScanSources SET LastReadAt=SYSUTCDATETIME(),LastAttemptAt=SYSUTCDATETIME(),SourceSavedAt=?,LastError=NULL,SnapshotStartedAt=? WHERE SourceKey=?',data['fileModifiedAt'],snapshot_started,self.source);return
-   previous={r[0]:r for r in db.execute('SELECT r.RowNumber,r.Fingerprint,r.Origin,r.IsComplete,r.WorkOrder,r.Present,r.CurrentEventId,e.Kind FROM dbo.ScanSourceRows r LEFT JOIN dbo.IncomingScanEvents e ON e.EventId=r.CurrentEventId WHERE r.SourceKey=?',self.source).fetchall()}
+    return False
+   prev_key=(self.database,self.source)
+   cached_prev=_PREV_ROWS_CACHE.get(prev_key)
+   if cached_prev is not None and cached_prev[0]==state[2]:
+    previous=dict(cached_prev[1])
+   else:
+    previous={r[0]:tuple(r) for r in db.execute('SELECT r.RowNumber,r.Fingerprint,r.Origin,r.IsComplete,r.WorkOrder,r.Present,r.CurrentEventId,e.Kind FROM dbo.ScanSourceRows r LEFT JOIN dbo.IncomingScanEvents e ON e.EventId=r.CurrentEventId WHERE r.SourceKey=?',self.source).fetchall()}
    revision=state[2]+1;source_review=bool(state[4])
    orders={}
    for value,_ in rows.values():orders[value['workOrder']]=orders.get(value['workOrder'],0)+1
@@ -132,8 +153,9 @@ class ScanQueue:
     witness=state[8] if old_row is None or not old_row[3] else None
     payload={**value,'sourceSavedAt':data['fileModifiedAt'],'absenceWitnessAt':witness,'absenceStartId':state[7]}
     return db.execute('INSERT INTO dbo.IncomingScanEvents (SourceKey,RowNumber,Revision,Kind,Reason,Payload,BeforeFingerprint) OUTPUT INSERTED.EventId VALUES (?,?,?,?,?,?,?)',self.source,number,revision,kind,reason,json.dumps(payload,ensure_ascii=False),before).fetchone()[0]
+   new_prev=dict(previous)
    for number,(value,sha) in sorted(rows.items()):
-    old=previous.get(number);event_id=old[6] if old else None
+    old=previous.get(number);event_id=old[6] if old else None;ev_kind=old[7] if old else None
     changed=old is not None and (old[1]!=sha or not old[5])
     completion=bool(changed and can_complete(old,value))
     gap_insert=bool(old is None and number<=state[3])
@@ -141,21 +163,29 @@ class ScanQueue:
     if not old or changed or review_existing:
      if review_existing:
       reason='Repeated work order. Confirm whether this is a separate physical load.' if orders[value['workOrder']]>1 else 'Source edits or missing rows require review.'
-      event_id=event(number,value,'review',reason,old[1])
+      ev_kind='review';event_id=event(number,value,ev_kind,reason,old[1])
      elif changed and not completion:
-      event_id=event(number,value,'review','Existing saved row changed. Check its history before using it.',old[1])
+      ev_kind='review';event_id=event(number,value,ev_kind,'Existing saved row changed. Check its history before using it.',old[1])
      elif value['complete']:
       duplicate=orders[value['workOrder']]>1
-      kind='review' if source_review or duplicate or gap_insert else 'pending'
+      ev_kind='review' if source_review or duplicate or gap_insert else 'pending'
       reason='Repeated work order. Confirm whether this is a separate physical load.' if duplicate else ('Source edits, missing rows or replacement require review.' if (source_review or gap_insert) else 'New completed saved row. Awaiting worker review and placement.')
-      event_id=event(number,value,kind,reason,old[1] if old else None)
-     if old:db.execute('UPDATE dbo.ScanSourceRows SET Fingerprint=?,IsComplete=?,WorkOrder=?,Present=1,CurrentEventId=? WHERE SourceKey=? AND RowNumber=?',sha,value['complete'],stored_order(value),event_id,self.source,number)
-     else:db.execute("INSERT INTO dbo.ScanSourceRows (SourceKey,RowNumber,Fingerprint,Origin,IsComplete,WorkOrder,CurrentEventId) VALUES (?,?,?,'new',?,?,?)",self.source,number,sha,value['complete'],stored_order(value),event_id)
+      event_id=event(number,value,ev_kind,reason,old[1] if old else None)
+     wo_stored=stored_order(value)
+     if old:
+      db.execute('UPDATE dbo.ScanSourceRows SET Fingerprint=?,IsComplete=?,WorkOrder=?,Present=1,CurrentEventId=? WHERE SourceKey=? AND RowNumber=?',sha,value['complete'],wo_stored,event_id,self.source,number)
+      new_prev[number]=(number,sha,old[2],value['complete'],wo_stored,True,event_id,ev_kind)
+     else:
+      db.execute("INSERT INTO dbo.ScanSourceRows (SourceKey,RowNumber,Fingerprint,Origin,IsComplete,WorkOrder,CurrentEventId) VALUES (?,?,?,'new',?,?,?)",self.source,number,sha,value['complete'],wo_stored,event_id)
+      new_prev[number]=(number,sha,'new',value['complete'],wo_stored,True,event_id,ev_kind)
    for number,old in previous.items():
     if old[5] and number not in rows:
      event_id=event(number,{'row':number,'workOrder':old[4],'complete':False},'review','Previously observed row is missing. The source requires review.',old[1])
      db.execute('UPDATE dbo.ScanSourceRows SET Present=0,CurrentEventId=? WHERE SourceKey=? AND RowNumber=?',event_id,self.source,number)
+     new_prev[number]=(number,old[1],old[2],old[3],old[4],False,event_id,'review')
    db.execute('UPDATE dbo.ScanSources SET LastReadAt=SYSUTCDATETIME(),LastAttemptAt=SYSUTCDATETIME(),SourceSavedAt=?,LatestSha=?,Revision=?,HighRow=?,ReviewRequired=?,LastError=NULL,SnapshotStartedAt=? WHERE SourceKey=?',data['fileModifiedAt'],data['sha256'],revision,max(state[3],max(rows,default=0)),source_review,snapshot_started,self.source)
+   _PREV_ROWS_CACHE[prev_key]=(revision,new_prev)
+   return True
  def failure(self,expected_start=UNFENCED):
   with connect(self.database) as db:
    lock(db,self.source)
@@ -173,7 +203,7 @@ class ScanQueue:
    path=reader.configuration().get(self.profile)
    if not path:raise ValueError('The saved source is not configured')
    identity=hashlib.sha256(os.path.normcase(os.path.abspath(path)).encode()).hexdigest()
-   self.apply(reader.read_observations(self.profile,self.sheet),identity,expected_start=generation)
+   return bool(self.apply(reader.read_observations(self.profile,self.sheet),identity,expected_start=generation))
   except (pyodbc.Error,OSError,ValueError,RuntimeError,TypeError):
    try:self.failure(expected_start=generation)
    except (pyodbc.Error,OSError,RuntimeError):pass

@@ -79,18 +79,26 @@ class ExcelRecords:
    return graph.read_observations(source,sheet,observations=observations)
   config=self.configuration()
   if source not in config or sheet not in PROFILES[source]['sheets']:raise ValueError('Choose a configured source and sheet')
-  path=Path(config[source]);before=path.stat()
-  if before.st_size>100*1024*1024:raise ValueError('Workbook exceeds the read limit')
+  path=Path(config[source])
   cache_slot=(source,sheet,bool(observations))
-  fingerprint=(str(path),before.st_size,before.st_mtime_ns)
   with self._cache_lock:
    cached=self._cache.get(cache_slot)
-   if cached is not None and cached[0]==fingerprint:
-    base={**cached[1],'snapshotStartedAt':snapshot_started,'readAt':datetime.now(timezone.utc).isoformat()}
-    try:
-     import live_excel_bridge
+  if cached is not None:
+   try:
+    import live_excel_bridge
+    if live_excel_bridge.active_coauthor_workbook(path) is not None:
+     base={**cached[1],'snapshotStartedAt':snapshot_started,'readAt':datetime.now(timezone.utc).isoformat()}
      return live_excel_bridge.overlay_live_tail(base,source,sheet,path,observations=observations)
-    except Exception:return base
+   except Exception:pass
+  before=path.stat()
+  if before.st_size>100*1024*1024:raise ValueError('Workbook exceeds the read limit')
+  fingerprint=(str(path),before.st_size,before.st_mtime_ns)
+  if cached is not None and cached[0]==fingerprint:
+   base={**cached[1],'snapshotStartedAt':snapshot_started,'readAt':datetime.now(timezone.utc).isoformat()}
+   try:
+    import live_excel_bridge
+    return live_excel_bridge.overlay_live_tail(base,source,sheet,path,observations=observations)
+   except Exception:return base
   data=_read_bytes_shared(path,100*1024*1024)
   if len(data)!=before.st_size:raise OSError('Workbook changed while reading')
   try:result=self.parse(data,source,sheet,observations=observations)
